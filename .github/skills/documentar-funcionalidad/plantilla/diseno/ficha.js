@@ -4,7 +4,7 @@ const ID = decodeURIComponent(location.pathname).split("/").slice(-3, -1).join("
 document.body.innerHTML = `
 <main style="padding-bottom:0"><header id="cabeza"></header></main>
 <nav class="indice" aria-label="Secciones"><div>
-  <a href="../../indice.html">← Todas</a>
+  <a id="volver" hidden>← Atrás</a><button class="enlace" id="ver-todo" hidden>Ver todo el módulo</button><a href="../../indice.html">Todas las fichas</a>
   <a href="#vistazo">De un vistazo</a><a href="#flujos">Flujos</a><a href="#capas">Por capas</a>
   <a href="#llamadas" id="ir-llamadas">Servicios y procedimientos</a><a href="#parametros">Parámetros</a><a href="#hoy">Cómo está hoy</a>
 </div></nav>
@@ -17,10 +17,10 @@ document.body.innerHTML = `
   <h3 class="capa">Componentes involucrados</h3><p class="guia">Cada componente aparece una sola vez. Haz clic para ver el detalle.</p>
   <div id="toca"></div>
 
-  <h2 id="flujos">Flujos</h2>
-  <p class="guia">La flecha continua pide algo; la punteada es la respuesta. Los recuadros son condiciones: solo ocurre uno de sus caminos. Haz clic en un camino o en una flecha para seguirlo.</p>
-  <div class="flujos" id="pestanas"></div>
-  <div class="caja">
+  <h2 id="flujos" class="queda">Flujos</h2>
+  <p class="guia queda">La flecha continua pide algo; la punteada es la respuesta. Los recuadros son condiciones: solo ocurre uno de sus caminos. Haz clic en un camino o en una flecha para seguirlo.</p>
+  <div class="flujos queda" id="pestanas"></div>
+  <div class="caja queda">
     <div class="taller">
       <div>
         <div class="barra"><p id="para"></p><div class="filtros" id="filtros"></div></div>
@@ -61,9 +61,9 @@ const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 const txt = t => esc(t).replace(/\s*\[\?\]/g, ' <span class="duda">sin confirmar</span>');
 const unicos = a => [...new Set(a)];
 const NADA = '<p class="nada">No aplica</p>', GUION = '<span class="nota">No aplica</span>';
-const CAPAS = {persona:"Quién inicia", tarea:"Quién inicia", pantalla:"Front", app:"App", back:"Back", base:"Base de datos", externo:"Externo"};
-// un back puede ser un módulo de la misma aplicación o un microservicio aparte
-const CLASES = {modulo: ["Módulo", "Módulos"], microservicio: ["Microservicio", "Microservicios"]};
+const CAPAS = {persona:"Quién inicia", tarea:"Quién inicia", pantalla:"Front", app:"App", back:"Back", base:"Base de datos", externo:"Servicio"};
+// módulo = un .jar propio del proyecto; lo que se llama por REST, SOAP o cola es un servicio (tipo externo)
+const CLASES = {modulo: ["Módulo", "Módulos"]};
 const rotulo = (p, n = 1) => CLASES[p.clase]?.[n > 1 ? 1 : 0] || CAPAS[p.tipo];
 const EQUIPOS = {front:"Front", app:"App", back:"Back", base:"Base de datos", negocio:"Negocio"};
 const PUNTA = `<defs>${[["p","--suave"],["pa","--acento"],["pm","--medio"]].map(([id,c]) =>
@@ -164,7 +164,7 @@ function mapa(fl, s) {
     return `<path class="via ${on ? "on" : ""}" d="M${p[0]} ${p[1]}L${p[2]} ${p[3]}" ${on ? 'marker-end="url(#pa)"' : ""}/>`;
   };
   const pares = unicos(fl.todos.filter(n => !n.en && n.de !== n.a).map(n => [n.de, n.a].sort().join("|")));
-  return lienzo(ancho, alto, "Mapa de piezas", usadas.map((g, c) => banda((g.some(p => p.clase) ? "Back" : unicos(g.map(p => CAPAS[p.tipo])).join(" y ")).replace("Base de datos y Externo", "Datos y externos"), 5 + c*230, W)).join("") + pares.map(k => linea(...k.split("|"))).join("") +
+  return lienzo(ancho, alto, "Mapa de piezas", usadas.map((g, c) => banda((g.some(p => p.clase) ? "Back" : unicos(g.map(p => CAPAS[p.tipo])).join(" y ")).replace("Base de datos y Servicio", "Datos y servicios"), 5 + c*230, W)).join("") + pares.map(k => linea(...k.split("|"))).join("") +
     (!s.en && s.de !== s.a ? linea(s.de, s.a, true) : "") +
     fl.piezas.map(p => caja(p, pos[p.id].x, pos[p.id].y, W, H, on.includes(p.id))).join(""));
 }
@@ -198,7 +198,7 @@ function secuencia(fl, s) {
     const punta = es ? "pa" : n.pendiente ? "pm" : "p";
     return `<g class="msj ${n.pendiente ? "pend" : ""} ${es ? "on" : ""}" data-ir="${n.num}">${avisoLog(n)}<rect class="zona" x="${Math.min(a,b)}" y="${yy-26}" width="${Math.abs(a-b) || 120}" height="${vuelve ? 70 : 36}"/>${vuelta}
       <path class="flecha" d="${d}" ${n.respuesta ? 'stroke-dasharray="6 4"' : ""} marker-end="url(#${punta})"/>
-      <text x="${propio ? a+60 : (a+b)/2}" y="${propio ? yy-14 : yy-8}">${n.num} ${esc(n.corto)}${marcaLog(n)}</text></g>`;
+      <text x="${propio ? Math.min(a + 60, ancho - 12 - `${n.num} ${n.corto}`.length*4.4) : (a+b)/2}" y="${propio ? yy-14 : yy-8}">${n.num} ${esc(n.corto)}${marcaLog(n)}</text></g>`;
   };
   // paso que continúa en otro flujo u otra ficha
   const enlace = (n, prof) => {
@@ -253,7 +253,7 @@ function secuencia(fl, s) {
 }
 
 function destino(c) {
-  const ids = unicos(aplanar(c.pasos).filter(n => !n.en).map(n => n.a)).map(pieza).filter(p => ["base","externo"].includes(p.tipo) || p.clase === "microservicio");
+  const ids = unicos(aplanar(c.pasos).filter(n => !n.en).map(n => n.a)).map(pieza).filter(p => ["base","externo"].includes(p.tipo));
   const va = ids.length ? "Va a " + new Intl.ListFormat("es").format(ids.map(p => p.nombre)) : c.oculto ? "Ocurre en otras capas"
     : c.fin ? "" : c.pasos.length ? "Sigue por otro camino" : "Continúa normal";
   return [va, c.fin && "El flujo termina"].filter(Boolean).join(". ");
@@ -299,15 +299,10 @@ function porCompletar() {
   return filas.length ? `<section class="caja falta"><h2>Por completar</h2>${filas.map(([n, l]) => `<div><h3>${n}</h3>${lista(l)}</div>`).join("")}</section>` : "";
 }
 
-// enlace a otra ficha, al flujo exacto si se sabe cuál
-const aFicha = (id, flujo) => `../../${esc(id)}/index.html${flujo ? "#flujo=" + encodeURIComponent(flujo) : ""}`;
-// paso que llama a otro módulo: su interior se explica en la ficha de ese módulo
-function porDentro(s) {
-  if (s.en || s.respuesta || s.de === s.a) return "";
-  const p = pieza(s.a);
-  if (p.ficha) return `<p><a href="${aFicha(p.ficha, s.ver)}">Ver cómo lo hace ${esc(p.nombre)}</a></p>`;
-  return p.tipo === "back" && pieza(s.de).tipo === "back" ? `<p class="nota">Lo que hace ${esc(p.nombre)} por dentro no está documentado.</p>` : "";
-}
+// enlace a otra ficha, al flujo y paso exactos si se saben
+const aFicha = (id, flujo, paso) => `../../${esc(id)}/index.html${flujo ? "#flujo=" + encodeURIComponent(flujo) + (paso ? "&paso=" + paso : "") : ""}`;
+// paso que usa una parte compartida de un módulo: se explica una sola vez, en la ficha de ese módulo
+const porDentro = s => s.ver && !s.en && pieza(s.a).ficha ? `<p><a href="${aFicha(pieza(s.a).ficha, s.ver)}">Ver cómo lo hace ${esc(pieza(s.a).nombre)}</a></p>` : "";
 
 const validacionesDe = s => s.validaciones ? `<p class="nota">Se revisan en orden y todas deben cumplirse. La primera que falla termina el flujo.</p>
   <ol class="mini">${s.validaciones.map(v => `<li><strong>${txt(v.si)}</strong><span class="nota">Responde: ${txt(v.responde)}</span>${
@@ -348,6 +343,7 @@ function pintar() {
     `<dl class="datos-paso">${dato("Condición", c?.condicion && `<code>${esc(c.condicion)}</code>`)}
       ${dato("Base de datos", s.tabla && `${s.uso === "lee" ? "Lee" : "Escribe en"} <code>${esc(pieza(s.a).nombre)}.${esc(s.tabla)}</code>`)}
       ${dato("Procedimiento", s.procedimiento && `<code>${esc(pieza(s.a).nombre)}.${esc(s.procedimiento)}</code>`)}
+      ${dato("Endpoint que llama", s.endpoint && `<code>${esc(s.endpoint)}</code>`)}
       ${dato("Servicio que llama", s.servicio && `<code>${esc(direccion(s.servicio))}</code>`)}
       ${dato("Mensaje en la cola", s.cola && `<code>${esc(s.cola)}</code><span class="nota">Quien lo envía no espera respuesta.</span>`)}
       ${dato("Qué devuelve", txt(devuelve(s)))}
@@ -368,7 +364,7 @@ function pintar() {
     const a = m.getBoundingClientRect(), b = L.getBoundingClientRect();
     if (a.top < b.top + 100 || a.bottom > b.bottom - 10) L.scrollTop += a.top - b.top - b.height/2;
   }
-  history.replaceState(null, "", `#flujo=${f+1}&paso=${nodo}&ver=${ver}&capa=${capa}${fl.canales ? "&canal=" + canalDe(fl) : ""}`);
+  history.replaceState(null, "", `#flujo=${f+1}&paso=${nodo}&ver=${ver}&capa=${capa}${fl.canales ? "&canal=" + canalDe(fl) : ""}${origenes.length && !enfocado() ? "&todo=1" : ""}${conOrigen(origenes)}`);
 }
 
 // "POST /v1/x" + "www.servicio.com" = "POST www.servicio.com/v1/x"; sin url se muestra la propiedad
@@ -388,13 +384,15 @@ const lista = a => a.length ? `<ul>${a.map(i => `<li>${i}</li>`).join("")}</ul>`
 function fijo() {
   const esFront = p => ["pantalla", "app"].includes(p.tipo);
   document.title = MIA.nombre;
-  $("cabeza").innerHTML = `${TIPO === "funcionalidades" ? "" : `<p class="nota" id="clase">${TIPO === "modulos" ? "Módulo" : "Transversal"}</p>`}<h1>${esc(MIA.nombre)}</h1><p class="resumen">${txt(MIA.resumen)}</p>
+  document.body.dataset.tipo = TIPO;
+  $("cabeza").style.setProperty("--tipo", `var(--${TIPO})`);
+  $("cabeza").innerHTML = `<p class="nota" id="clase">${{modulos: "Módulo", transversales: "Transversal"}[TIPO] || "Funcionalidad"}</p><h1>${esc(MIA.nombre)}</h1><p class="resumen">${txt(MIA.resumen)}</p>
     <p class="estado ${esc(MIA.estado)}">${esc(MIA.estadoTexto)}</p>
     <dl class="ficha">${Object.entries(MIA.ficha).map(([k,v]) => `<div><dt>${esc(k)}</dt><dd>${txt(v)}</dd></div>`).join("")}${
       MIA.transversales?.length ? `<div><dt>Transversales utilizados</dt><dd>${MIA.transversales.map(t => t.ficha ? `<a href="${aFicha(t.ficha)}">${esc(t.nombre)}</a>` : txt(t.nombre)).join(", ")}</dd></div>` : ""}</dl>`;
   $("pestanas").innerHTML = F.map((fl, i) => `<button class="opcion" data-flujo="${i}">${esc(fl.nombre)}<span>${esc(fl.inicia)}</span></button>`).join("");
 
-  $("t-vistazo").innerHTML = tabla(["Qué hace", "Cómo empieza", "Tablas y procedimientos", "Servicios externos", "Parámetros"], F.map((fl, i) => {
+  $("t-vistazo").innerHTML = tabla(["Qué hace", "Cómo empieza", "Tablas y procedimientos", "Servicios", "Parámetros"], F.map((fl, i) => {
     const usos = unicos(fl.todos.filter(n => n.tabla).map(n => n.a + "|" + n.tabla)).map(k => k.split("|"));
     return [`<button class="enlace" data-flujo="${i}" data-bajar>${esc(fl.nombre)}</button><span class="nota">${txt(fl.para)}</span>` +
         (fl.piezas.some(esFront) ? `<span class="nota">Desde: ${esc(fl.piezas.filter(esFront).map(p => p.nombre).join(" y "))}</span>` : ""),
@@ -419,15 +417,15 @@ function fijo() {
   $("g-base").innerHTML = guia(esBase);
   const backs = MIA.piezas.filter(esBack);
   $("t-modulos").hidden = !backs.some(p => p.clase);
-  $("t-modulos").innerHTML = tabla(["Módulo o microservicio", "Qué es", "Repositorio", "Qué hace aquí", "Flujos que pasan por él"], backs.map(p =>
-    [`<strong id="modulo-${esc(p.id)}" tabindex="-1">${p.ficha ? `<a href="${aFicha(p.ficha)}">${esc(p.nombre)}</a>` : esc(p.nombre)}</strong>`,esc(rotulo(p)), p.repositorio && `<code>${esc(p.repositorio)}</code>`, txt(p.para),
+  $("t-modulos").innerHTML = tabla(["Módulo", "Repositorio", "Qué hace aquí", "Flujos que pasan por él"], backs.map(p =>
+    [`<strong id="modulo-${esc(p.id)}" tabindex="-1">${p.ficha ? `<a href="${aFicha(p.ficha)}">${esc(p.nombre)}</a>` : esc(p.nombre)}</strong>`, p.repositorio && `<code>${esc(p.repositorio)}</code>`, txt(p.para),
      lista(F.map((fl, i) => fl.piezas.includes(p) && bajar(fl, i)).filter(Boolean))]));
   $("t-front").innerHTML = tabla(["Pantalla", "Dónde está", "Ruta", "En el código", "Flujos que la usan"], (MIA.pantallas || []).map(p =>
     [`<strong>${esc(p.nombre)}</strong><span class="nota">${txt(p.para)}</span>`, esc(pieza(p.en).nombre), p.ruta && `<code>${esc(p.ruta)}</code>`, p.codigo && `<code>${esc(p.codigo)}</code>`,
-     lista(F.map((fl, i) => fl.todos.some(n => n.codigo === p.codigo && toca(n, q => q.id === p.en)) && bajar(fl, i)).filter(Boolean))]));
+     lista(F.map((fl, i) => fl.todos.some(n => `${n.codigo}.`.startsWith(`${p.codigo}.`) && toca(n, q => q.id === p.en)) && bajar(fl, i)).filter(Boolean))]));
   $("t-back").innerHTML = tabla(["Endpoint o proceso", "Flujo", "Empieza en", "Clases que participan"], F.map((fl, i) => [fl, i, fl.todos.filter(n => n.codigo && toca(n, esBack)).map(n => n.codigo)])
     .filter(([, , c]) => c.length).map(([fl, i, c]) =>
-      [/^[A-Z]+ \//.test(fl.inicia) ? `<code>${esc(fl.inicia)}</code>` : txt(fl.inicia), bajar(fl, i), `<code>${esc(c[0])}</code>`,
+      [(/^[A-Z]+ \//.test(fl.inicia) ? `<code>${esc(fl.inicia)}</code>` : txt(fl.inicia)) + unicos(fl.todos.map(n => n.endpoint).filter(Boolean)).map(t => `<br><code>${esc(t)}</code>`).join(""), bajar(fl, i), `<code>${esc(c[0])}</code>`,
        unicos(c.map(t => t.split(".")[0])).map(t => `<code>${esc(t)}</code>`).join(" ")]));
 
   const declaradas = [...MIA.tablas];
@@ -474,12 +472,12 @@ function fijo() {
   const alPaso = (nombre, u) => `<button class="ficha-tabla" data-flujo="${u.i}" data-ir="${u.n.num}" data-bajar>${esc(nombre)}</button>`;
   const externos = unicos(F.flatMap(fl => fl.piezas).filter(p => p.tipo === "externo"));
   $("toca").innerHTML = `<div class="caja resumen-tablas">${
-    fila("Módulos", deBacks("modulo"))}${fila("Microservicios", deBacks("microservicio"))}${fila("Back", deBacks())}${
+    fila("Módulos", deBacks("modulo"))}${fila("Back", deBacks())}${
     fila("Tablas paramétricas", deTablas(esParam, "param"))}${fila("Otras tablas", deTablas(n => !esParam(n) && esOtra(n)))}${
     fila("Tablas sin clasificar", deTablas(n => !esParam(n) && !esOtra(n)))}${
     fila("Procedimientos", unicos(conProc.map(clave)).map(n => `<a class="ficha-tabla" href="#llamadas">${esc(n)}</a>`))}${
     fila("Colas", unicos(todos.map(u => u.n.cola).filter(Boolean)).map(c => alPaso(c, todos.find(u => u.n.cola === c))))}${
-    fila("Servicios externos", externos.map(p => alPaso(p.nombre, todos.find(u => activas(u.n).includes(p.id)))))}</div>`;
+    fila("Servicios", externos.map(p => alPaso(p.nombre, todos.find(u => activas(u.n).includes(p.id)))))}</div>`;
 
   const origen = p => (p.tabla ? `<code>${esc(pieza(p.base).nombre)}.${esc(p.tabla)}</code>` : archivo(p.origen || "[?]")) +
     (p.filtro ? `<span class="nota">Fila: <code>${esc(p.filtro)}</code></span>` : "");
@@ -505,7 +503,7 @@ async function conexiones() {
     fichas[id] = await leerFicha(id, "../../");
     if (TIPO === "funcionalidades") faltan.push(...enlazadas(fichas[id]));
   }
-  const red = conectarFichas(fichas), enlace = n => `<a href="${aFicha(n.id, n.flujo)}">${esc(n.ficha)}</a><span class="nota">${esc(n.flujo)}</span>`;
+  const red = conectarFichas(fichas);
   const lejos = red.alcanza(ID);
   $("toca").firstElementChild.insertAdjacentHTML("beforeend", unicos(lejos.map(n => n.id)).map(id => {
     const ns = lejos.filter(n => n.id === id), cosas = unicos(ns.flatMap(n => n.cosas));
@@ -514,15 +512,48 @@ async function conexiones() {
   }).join(""));
   if (TIPO === "modulos") {
     if (red.interno(ID)) $("clase").textContent = "Módulo interno: solo lo llaman otros módulos";
-    $("usan").innerHTML = `<h2>Quién lo usa</h2><p class="guia">Lo que puede verse afectado si cambias este módulo.</p><div class="caja tabla">${
-      tabla(["Qué ofrece", "Lo llama directo", "Le llega a través de otros"], MIA.flujos.map(fl => [esc(fl.nombre), lista(red.directos(ID, fl.nombre).map(enlace)), lista(red.indirectos(ID, fl.nombre).map(enlace))]))}</div>`;
+    const inicio = n => (/^[A-Z]+ \//.test(n.inicia) ? `<code>${esc(n.inicia)}</code>` : txt(n.inicia)) + n.endpoints.map(t => `<br><code>${esc(t)}</code>`).join("");
+    const lugar = n => n.nums.map(num => `<a href="${aFicha(n.id, n.flujo, num)}">${esc(n.ficha)}, paso ${num}</a>`).join("<br>") +
+      `<span class="nota">${esc(n.flujo)}</span>${n.por?.length ? `<span class="nota">A través de: ${esc(n.por.join(", "))}</span>` : ""}`;
+    const compartidas = MIA.flujos.flatMap((fl, i) => {
+      const parte = `<button class="enlace" data-flujo="${i}" data-bajar>${esc(fl.nombre)}</button>`, donde = red.sitios(ID, fl.nombre);
+      return donde.length ? donde.map(n => [parte, inicio(n), lugar(n), "Aquí"]) : [[parte, "", "Ninguna ficha la usa todavía", "Aquí"]];
+    });
+    const propias = red.propias(ID).map(n => [`<code>${esc(n.que)}</code>`, inicio(n), lugar(n), n.id.startsWith("modulos/") ? "En ese módulo" : "En esa funcionalidad"]);
+    $("usan").innerHTML = `<h2>Dónde se aplica este módulo</h2><p class="guia">Lo que puede verse afectado si lo cambias. Solo aparece lo documentado hasta ahora. Lo que usan varias funcionalidades se explica aquí; lo que usa una sola, en ella.</p><div class="caja tabla">${
+      tabla(["Parte que se usa", "Endpoint o inicio", "Dónde se aplica", "Dónde se explica"], [...compartidas, ...propias])}</div>`;
   }
   if (TIPO === "transversales") $("usan").innerHTML = `<h2>Dónde actúa</h2><div class="caja resumen-tablas"><div>${
     Object.entries(fichas).filter(([, x]) => x?.transversales?.some(t => t.ficha === ID)).map(([id, x]) => `<a class="ficha-tabla" href="${aFicha(id)}">${esc(x.nombre)}</a>`).join("") || "Ninguna ficha lo nombra todavía"}</div></div>`;
   red.rotos.filter(r => r.id === ID).forEach(r => revision.errores.push(r.mensaje));
 }
 
-function ir(num) {           // va a un paso; si está dentro de un camino, lo elige
+/* Volver: al abrir otra ficha, la dirección lleva de dónde se viene (ficha, paso y altura de la página).
+   Es una lista, para poder volver varias veces: calendario → pedidos → devolver un pedido. */
+let origenes = [];
+const conOrigen = lista => lista.length ? "&desde=" + encodeURIComponent(JSON.stringify(lista)) : "";
+function leerOrigen(texto) {
+  try { origenes = JSON.parse(texto) || []; } catch { origenes = []; }
+  if (!Array.isArray(origenes)) origenes = [];
+  const o = origenes.at(-1);
+  if (!o) return;
+  $("volver").hidden = false;
+  $("volver").title = `Volver a ${o.nombre}`;
+  $("volver").setAttribute("href", `../../${o.id}/index.html#${o.donde}${conOrigen(origenes.slice(0, -1))}`);
+}
+// Enfocado: quien llega a un módulo desde un paso ve solo el flujo que venía siguiendo
+const enfocado = () => document.body.classList.contains("enfocado");
+const enfocar = si => { document.body.classList.toggle("enfocado", si); $("ver-todo").hidden = !si; };
+$("ver-todo").addEventListener("click", () => { enfocar(false); pintar(); scrollTo(0, 0); });
+document.addEventListener("click", e => {
+  const a = e.target.closest('a[href^="../../"]'), [ruta, resto] = a?.getAttribute("href").split("#") || [];
+  if (!a || a.id === "volver" || !ruta.endsWith("/index.html")) return;
+  const canalAhora = canalDe(F[f]), donde = `flujo=${encodeURIComponent(F[f].nombre)}&paso=${nodo}&ver=${ver}&capa=${capa}${canalAhora ? "&canal=" + canalAhora : ""}${enfocado() ? "" : "&todo=1"}&y=${Math.round(scrollY)}`;
+  const limpio = (resto || "").replace(/&?desde=.*/, "");
+  a.setAttribute("href", `${ruta}#${limpio}${conOrigen([...origenes, {id: ID, nombre: MIA.nombre, donde}].slice(-5))}`);
+});
+
+function ir(num) {          // va a un paso; si está dentro de un camino, lo elige
   const n = F[f].todos.find(n => n.num === num);
   if (!n) return;
   const abrir = () => n.padres.forEach(([d, k]) => elegido[d] = k);
@@ -541,6 +572,7 @@ document.addEventListener("click", e => {
   const d = b.dataset;
   const destinoDe = ["param", "tabla", "modulo"].find(k => d[k]);
   if (destinoDe) {
+    if (enfocado()) { enfocar(false); pintar(); }      // el detalle está en una sección oculta
     const p = $(`${destinoDe}-${d[destinoDe]}`);
     if (p) { p.scrollIntoView({block: "center"}); p.focus({preventScroll: true}); }
     return;
@@ -575,12 +607,14 @@ try {
   if (h.get("ver") === "mapa") ver = "mapa";
   if (TIPOS_CAPA[h.get("capa")]) capa = h.get("capa");
   canal = h.get("canal") || "";
+  leerOrigen(h.get("desde"));
+  enfocar(TIPO === "modulos" && origenes.length > 0 && h.has("flujo") && !h.has("todo"));
   if (h.get("paso")) ir(h.get("paso"));
   const ancla = /^#\w+$/.test(location.hash) && $(location.hash.slice(1));
   fijo();
   pintar();
   const mostrarRevision = () => pintarRevision($("revision"), [{...revision, pendientes: []}]);   // lo pendiente ya sale en "Por completar"
-  const llegar = () => (ancla || (porNombre >= 0 && $("flujos")))?.scrollIntoView?.();
+  const llegar = () => h.has("y") ? scrollTo(0, +h.get("y")) : (ancla || (porNombre >= 0 && $("flujos")))?.scrollIntoView?.();
   mostrarRevision();
   llegar();
   conexiones().then(() => { mostrarRevision(); llegar(); });

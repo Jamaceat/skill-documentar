@@ -19,43 +19,82 @@ var FICHA, FICHAS, TABLAS;
     document.body.append(s);
   }));
 
-  const aplanar = pasos => (pasos || []).flatMap(p => [p, ...(p.caminos || []).flatMap(c => aplanar(c.pasos))]);
+  // todos los pasos en una sola lista, con el mismo número que muestra la página: 6, 6B.2...
+  const aplanar = (pasos, pre = "") => (pasos || []).flatMap((p, i) => [{...p, num: pre + (i + 1)},
+    ...(p.caminos || []).flatMap((c, k) => aplanar(c.pasos, `${pre}${i + 1}${String.fromCharCode(65 + k)}.`))]);
+  // "Utils Comunes" -> "modulos/utils-comunes"
+  const carpetaDe = p => p.ficha || "modulos/" + (p.nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, "-");
   // fichas a las que se llega desde otra
   window.enlazadas = F => unicos([...(F?.piezas || []).map(p => p.ficha), ...(F?.flujos || []).flatMap(fl => aplanar(fl.pasos)).map(p => p.ficha)].filter(Boolean));
 
-  /* Une las fichas por sus flujos: qué usa cada uno y quién lo usa a él. fichas = {"modulos/pedidos": datos} */
+  /* Une las fichas por sus flujos: qué usa cada uno y quién lo usa a él. fichas = {"modulos/pedidos": datos}
+     usa = lo que se explica en otra ficha ("ver"); propias = partes de un módulo explicadas en el mismo flujo */
   window.conectarFichas = fichas => {
     const nodos = new Map(), rotos = [], clave = (id, flujo) => `${id}|${flujo}`;
     for (const [id, F] of Object.entries(fichas)) for (const fl of F?.flujos || []) {
-      const usa = [], cosas = [], pieza = k => F.piezas?.find(p => p.id === k) || {};
+      const usa = [], cosas = [], propias = [], explica = [], pieza = k => F.piezas?.find(p => p.id === k) || {};
       for (const p of aplanar(fl.pasos)) {
-        const a = pieza(p.a);
+        const a = pieza(p.a), va = (ficha, flujo) => usa.push({k: clave(ficha, flujo), num: p.num});
         if (p.ver && a.ficha) {
-          usa.push(clave(a.ficha, p.ver));
+          va(a.ficha, p.ver);
           if (fichas[a.ficha] && !fichas[a.ficha].flujos?.some(x => x.nombre === p.ver)) rotos.push({id, mensaje: `"${fl.nombre}": "ver" apunta a "${p.ver}", que no es un flujo de ${a.ficha}`});
-        }
-        if (p.en && p.flujo) usa.push(clave(id, p.flujo));
-        if (p.en && p.ficha) fichas[p.ficha]?.flujos?.forEach(x => usa.push(clave(p.ficha, x.nombre)));
+        } else if ((a.clase === "modulo" || (a.tipo === "pantalla" && a.ficha)) && p.de !== p.a && !p.respuesta && carpetaDe(a) !== id)
+          propias.push({modulo: carpetaDe(a), nombre: a.nombre, que: p.codigo || p.corto, num: p.num, codigo: pieza(p.de).tipo === "back" && p.codigo});
+        if (p.codigo && !p.ver && !p.respuesta) explica.push(p);
+        if (p.en && p.flujo) va(id, p.flujo);
+        if (p.en && p.ficha) fichas[p.ficha]?.flujos?.forEach(x => va(p.ficha, x.nombre));
         if (p.tabla || p.procedimiento) cosas.push(`${a.nombre}.${p.tabla || p.procedimiento}`);
         if (a.tipo === "externo") cosas.push(a.nombre);
       }
-      nodos.set(clave(id, fl.nombre), {id, flujo: fl.nombre, ficha: F.nombre, usa, cosas: unicos(cosas)});
+      nodos.set(clave(id, fl.nombre), {id, flujo: fl.nombre, inicia: fl.inicia, endpoints: unicos(aplanar(fl.pasos).map(p => p.endpoint).filter(Boolean)), ficha: F.nombre, usa, propias, explica, cosas: unicos(cosas)});
     }
-    const usadoPor = k => [...nodos].filter(([, n]) => n.usa.includes(k)).map(([c]) => c);
+    const usadoPor = k => [...nodos].filter(([, n]) => n.usa.some(u => u.k === k)).map(([c]) => c);
     const seguir = (inicio, vecinos) => {       // un Set no repite: los módulos que se llaman entre sí no lo enredan
       const vistos = new Set(inicio);
       for (const k of vistos) vecinos(k).forEach(x => vistos.add(x));
       return [...vistos].filter(k => !inicio.includes(k)).map(k => nodos.get(k)).filter(Boolean);
     };
     const deFicha = id => [...nodos].filter(([, n]) => n.id === id).map(([k]) => k);
-    const directos = (id, flujo) => usadoPor(clave(id, flujo)).map(k => nodos.get(k)).filter(n => n.id !== id);
-    return {rotos, directos,
-      indirectos: (id, flujo) => seguir([clave(id, flujo)], usadoPor).filter(n => n.id !== id && !directos(id, flujo).includes(n)),
-      alcanza: id => seguir(deFicha(id), k => nodos.get(k)?.usa || []).filter(n => n.id !== id),
-      usan: id => seguir(deFicha(id), usadoPor).filter(n => n.id !== id),
+    const todos = [...nodos.values()], esModulo = n => n.id.startsWith("modulos/");
+    const conPropias = id => todos.filter(n => n.id !== id && n.propias.some(x => x.modulo === id));
+    // dónde se aplica una función compartida: en qué paso de cada funcionalidad, aunque llegue a través de otros módulos
+    const sitios = (id, flujo) => {
+      const meta = clave(id, flujo), suben = seguir([meta], usadoPor), claves = new Set([meta, ...suben.map(n => clave(n.id, n.flujo))]);
+      const casos = suben.filter(n => n.id !== id).map(n => {
+        const us = n.usa.filter(u => claves.has(u.k) && nodos.get(u.k)?.id !== n.id);
+        return {...n, nums: unicos(us.map(u => u.num)), por: unicos(us.filter(u => u.k !== meta && nodos.get(u.k)?.id !== id).map(u => nodos.get(u.k).ficha))};
+      }).filter(n => n.nums.length);
+      const finales = casos.filter(n => !esModulo(n));
+      return finales.length ? finales : casos;
+    };
+    // el mismo método explicado en dos fichas, o explicado aquí cuando el módulo ya lo tiene
+    const repetidos = [], dueno = new Map();
+    const yaEsta = (n, codigo) => todos.find(m => esModulo(m) && m.id !== n.id && m.inicia === codigo);
+    todos.forEach(n => n.explica.forEach(x => {
+      const ya = yaEsta(n, x.codigo);
+      if (ya) repetidos.push({id: n.id, mensaje: `"${n.flujo}", paso ${x.num}: ${x.codigo} ya se explica en ${ya.id}; deja solo la flecha con ver: "${ya.flujo}"`});
+    }));
+    todos.forEach(n => n.propias.filter(x => x.codigo && !yaEsta(n, x.codigo)).forEach(x => {
+      const k = `${x.modulo}|${x.codigo}`, otro = dueno.get(k);
+      if (!otro) dueno.set(k, n);
+      else if (otro.id !== n.id) repetidos.push({id: n.id, mensaje: `"${n.flujo}", paso ${x.num}: ${x.codigo} también se explica en ${otro.id}; como lo usan varias, va una sola vez en ${x.modulo}`});
+    }));
+    // el mismo endpoint en dos funcionalidades y una con una capa pendiente: quizá cada equipo hizo su ficha
+    const rutaDe = t => /^[A-Z]+ \//.test(t) ? t.replace(/\{[^}]*\}/g, "{}") : "", visto = new Map();
+    const pendiente = id => JSON.stringify(fichas[id]).includes('"pendiente":');
+    todos.filter(n => n.id.startsWith("funcionalidades/")).forEach(n => unicos([n.inicia, ...n.endpoints].map(rutaDe).filter(Boolean)).forEach(r => {
+      const otro = visto.get(r);
+      if (!otro) visto.set(r, n.id);
+      else if (otro !== n.id && (pendiente(otro) || pendiente(n.id))) repetidos.push({id: n.id, mensaje: `"${n.flujo}": ${r} también está en ${otro}, y a una le falta una capa; si es la misma funcionalidad, únelas en una sola ficha`});
+    }));
+    return {rotos, repetidos, sitios,
+      propias: id => conPropias(id).flatMap(n => unicos(n.propias.filter(x => x.modulo === id).map(x => x.que)).map(que =>
+        ({...n, que, nums: n.propias.filter(x => x.modulo === id && x.que === que).map(x => x.num)}))),
+      alcanza: id => seguir(deFicha(id), k => nodos.get(k)?.usa.map(u => u.k) || []).filter(n => n.id !== id),
+      usan: id => unicos([...seguir(deFicha(id), usadoPor).filter(n => n.id !== id), ...conPropias(id)]),
       interno: id => {
-        const quienes = deFicha(id).flatMap(k => directos(id, nodos.get(k).flujo));
-        return quienes.length > 0 && quienes.every(n => n.id.startsWith("modulos/"));
+        const quienes = [...deFicha(id).flatMap(usadoPor).map(k => nodos.get(k)).filter(n => n.id !== id), ...conPropias(id)];
+        return quienes.length > 0 && quienes.every(esModulo);
       }};
   };
 
@@ -82,10 +121,10 @@ var FICHA, FICHAS, TABLAS;
       F.piezas.forEach(p => TIPOS.includes(p.tipo) || mal(`la pieza "${p.id}" tiene un tipo desconocido: ${p.tipo}`));
       const pieza = k => F.piezas.find(p => p.id === k);
       const backs = F.piezas.filter(p => p.tipo === "back");
-      F.piezas.filter(p => p.clase && (p.tipo !== "back" || !["modulo", "microservicio"].includes(p.clase))).forEach(p => mal(`la pieza "${p.id}": "clase" solo va en piezas de tipo back y es "modulo" o "microservicio"`));
-      backs.filter(p => !p.clase).forEach(p => ojo(`la pieza "${p.id}" no dice si es módulo o microservicio; agrega "clase"`));
+      F.piezas.filter(p => p.clase && (p.tipo !== "back" || p.clase !== "modulo")).forEach(p => mal(p.clase === "microservicio"
+        ? `la pieza "${p.id}": un microservicio no es un módulo; si se le llama por REST, SOAP o cola, usa tipo "externo" y quita "clase"` : `la pieza "${p.id}": "clase" solo va en piezas de tipo back y es "modulo"`));
+      if (backs.length > 1) backs.filter(p => !p.clase).forEach(p => ojo(`la pieza "${p.id}": hay varias de tipo back; si es un módulo del proyecto agrega clase: "modulo", y si es otro sistema usa tipo "externo"`));
       F.piezas.filter(p => p.ficha && !carpetas.includes(p.ficha)).forEach(p => mal(`la pieza "${p.id}" enlaza "${p.ficha}", que no está en indice.js`));
-      const llamados = new Set(), salidas = [];      // módulos llamados por otro, y pasos que cuentan lo que hace cada uno por dentro
       const tablas = [], parametros = [], externos = [], equipos = [];
       const {parametricas = [], otras = []} = TABLAS || {}, porClasificar = new Set();
       const clasificar = nombre => parametricas.includes(nombre) || otras.includes(nombre) || porClasificar.add(nombre);
@@ -170,28 +209,26 @@ var FICHA, FICHAS, TABLAS;
           usa(p.de, num); usa(p.a, num);
           if (!p.corto) mal(`${donde}: falta "corto"`);
           else if (p.corto.length > 20) ojo(`${donde}: "${p.corto}" pasa de 20 letras`);
+          if (esFront(p.de) && !p.respuesta && pieza(p.a)?.tipo === "back" && !p.endpoint && !/^[A-Z]+ \//.test(fl.inicia)) ojo(`${donde}: no dice qué endpoint llama la pantalla; agrega "endpoint"`);
           const front = [p.de, p.a].find(esFront);
-          if (front && p.codigo && ![p.de, p.a].some(k => pieza(k)?.tipo === "back") && !F.pantallas.some(q => q.en === front && q.codigo === p.codigo))
+          if (front && p.codigo && [p.de, p.a].some(k => pieza(k)?.tipo === "persona") && !F.pantallas.some(q => q.en === front && `${p.codigo}.`.startsWith(`${q.codigo}.`)))
             ojo(`${donde}: falta ${p.codigo} en "pantallas"`);
           if (p.servicio) {
             usados.add(p.servicio);
             if (!servicios.some(v => v.nombre === p.servicio)) mal(`${donde}: el servicio "${p.servicio}" no está en "servicios"`);
-          } else if (!p.respuesta && pieza(p.a)?.tipo === "externo") ojo(`${donde}: no dice qué servicio llama; agrega "servicio"`);
-          const dos = [pieza(p.de), pieza(p.a)];
-          const aOtro = p.de !== p.a && !p.respuesta && dos.every(x => x?.tipo === "back");
-          if (aOtro) llamados.add(p.a);
-          if (!p.respuesta && ["base", "externo"].includes(dos[1]?.tipo)) salidas.push([donde, p.de]);
-          if (p.ver && !dos[1]?.ficha) mal(`${donde}: tiene "ver", pero la pieza "${p.a}" no tiene "ficha"`);
-          if (aOtro && dos[1].ficha && !p.ver) ojo(`${donde}: agrega "ver" con el flujo de ${dos[1].ficha} que usa`);
-          if (aOtro && dos.some(x => x.clase === "microservicio")) {
-            if (!p.servicio && !p.cola) ojo(`${donde}: no dice cómo llega al otro microservicio; agrega "servicio" o "cola"`);
-            if (!p.falla) ojo(`${donde}: no dice qué pasa si el otro microservicio falla; agrega "falla"`);
           }
+          const dos = [pieza(p.de), pieza(p.a)], aServicio = !p.respuesta && dos[1]?.tipo === "externo";
+          if (aServicio && !p.servicio && !p.cola) ojo(`${donde}: no dice cómo llega a "${dos[1].nombre}"; agrega "servicio" o "cola"`);
+          if (aServicio && !p.falla) ojo(`${donde}: no dice qué pasa si "${dos[1].nombre}" falla; agrega "falla"`);
+          if (p.ver && !dos[1]?.ficha) mal(`${donde}: tiene "ver", pero la pieza "${p.a}" no tiene "ficha"`);
+          // sin "ver" vale si la parte se explica aquí: entonces el módulo hace algo en este flujo
+          if (p.de !== p.a && !p.respuesta && !p.ver && dos[1]?.ficha && dos[0]?.tipo === "back" && !aplanar(fl.pasos).some(x => x.en === p.a || (x.de === p.a && !x.respuesta)))
+            ojo(`${donde}: agrega "ver" con el flujo de ${dos[1].ficha} que usa, o explica aquí lo que hace`);
           if (p.procedimiento) {
             if (pieza(p.a)?.tipo !== "base") mal(`${donde}: tiene "procedimiento", pero "a" no es una base`);
             else tablas.push(`${pieza(p.a).nombre}.${p.procedimiento}`);
           }
-          const pregunta = !p.respuesta && (p.uso === "lee" || p.procedimiento ||pieza(p.a)?.tipo === "externo");
+          const pregunta = !p.respuesta && (p.uso === "lee" || p.procedimiento || (aServicio && !p.cola));
           if (pregunta && !p.devuelve) ojo(`${donde}: falta "devuelve"; el diagrama queda sin respuesta`);
           if (p.devuelve?.length > 22) ojo(`${donde}: "${p.devuelve}" pasa de 22 letras`);
           if (pieza(p.a)?.tipo === "externo") externos.push(pieza(p.a).nombre);
@@ -213,10 +250,9 @@ var FICHA, FICHAS, TABLAS;
           for (const k of ["envia", "ejemplo", "errores"]) if (!fl[k]) ojo(`"${fl.nombre}": falta "${k}"; confírmalo o déjalo en "preguntas"`);
           if (id.startsWith("funcionalidades/") && ![...usadas].some(esFront) &&pieza(fl.pasos[0].de)?.tipo !== "externo") ojo(`"${fl.nombre}": no dice quién lo llama; agrega el front, aunque sea pendiente`);
         }
-        if (usadas.size > 7) ojo(`"${fl.nombre}" usa ${usadas.size} piezas; conviene partirlo`);
+        if (usadas.size > 9) ojo(`"${fl.nombre}" usa ${usadas.size} piezas; conviene partirlo`);
       }
 
-      salidas.filter(([, de]) => llamados.has(de)).forEach(([donde, de]) => ojo(`${donde}: cuenta lo que hace "${pieza(de).nombre}" por dentro; eso va en su ficha, en modulos/`));
       F.tablas.forEach(t => pieza(t.base) || mal(`la tabla ${t.tabla} usa la base "${t.base}", que no existe`));
       F.parametros.forEach(p => {
         const quien = `el parámetro ${p.nombre}`;
@@ -248,6 +284,7 @@ var FICHA, FICHAS, TABLAS;
 
       return {nombre: F.nombre, resumen: F.resumen, modulo: F.ficha["Módulo"] || "", estado: F.estado, estadoTexto: F.estadoTexto, falta: unicos(equipos),
         capas: unicos(F.piezas.map(p => CAPAS[p.tipo]).filter(Boolean)), pantallas: F.pantallas.map(p => p.nombre),
+        endpoints: F.flujos.flatMap(fl => aplanar(fl.pasos)).map(p => p.endpoint).filter(Boolean),      // solo para buscar
         inicia: F.flujos.map(fl => fl.inicia), flujos: F.flujos.map(fl => fl.nombre), tablas: unicos(tablas).sort(), externos: unicos(externos).sort(), parametros: declarados,
         modulos: backs.flatMap(p => [p.nombre, p.repositorio]).filter(Boolean), colas: unicos([...fuente.matchAll(/"cola":"([^"]+)"/g)].map(m => m[1])),
         servicios: servicios.flatMap(v => [v.nombre, v.url, v.ruta, v.propiedad]).filter(Boolean)};

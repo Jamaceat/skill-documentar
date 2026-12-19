@@ -1,5 +1,6 @@
 // Formato y reglas: ../../REGLAS.md
 // Ejemplo de entrega: el back está documentado y el front falta por completar.
+// También: empieza en el módulo pedidos, y una parte de ese módulo la llama además el módulo pagos.
 var FICHA = {
   nombre: "Cancelar un pedido",
   resumen: "Permite que el cliente cancele un pedido que todavía no ha salido de la bodega.",
@@ -17,9 +18,9 @@ var FICHA = {
   piezas: [
     { id: "usuario", nombre: "Cliente",           tipo: "persona" },
     { id: "front",   nombre: "Front por definir", tipo: "pantalla" },
-    { id: "back",    nombre: "pedidos",           tipo: "back", clase: "modulo", tecnologia: "Spring Boot", repositorio: "tienda-core", para: "Cancela el pedido y libera sus productos" },
-    { id: "ped",     nombre: "PEDIDOS",           tipo: "base", tecnologia: "PostgreSQL" },
-    { id: "inv",     nombre: "INVENTARIO",        tipo: "base", tecnologia: "Oracle" }
+    { id: "back",    nombre: "pedidos",           tipo: "back", clase: "modulo", tecnologia: "Spring Boot", repositorio: "tienda-core", para: "Revisa si se puede cancelar, cancela el pedido y libera sus productos", ficha: "modulos/pedidos" },
+    { id: "utils",   nombre: "utils",             tipo: "back", clase: "modulo", tecnologia: "Spring Boot", repositorio: "tienda-core", para: "Envía el correo al cliente", ficha: "modulos/utils" },
+    { id: "ped",     nombre: "PEDIDOS",           tipo: "base", tecnologia: "PostgreSQL" }
   ],
 
   pantallas: [],
@@ -53,10 +54,13 @@ var FICHA = {
                 simple: "El sistema responde que ya es tarde para cancelar.", codigo: "PedidoDespachadoException" }
             ] },
             { si: "No", condicion: "estado != \"DESPACHADO\"", pasos: [
-              { de: "back", a: "ped", corto: "Marca cancelado", tabla: "PEDIDO", uso: "escribe",
-                simple: "El pedido queda cancelado con su motivo.", codigo: "PedidoRepository.cancelar()" },
-              { de: "back", a: "inv", corto: "Libera unidades", tabla: "RESERVA", uso: "escribe",
-                simple: "Los productos vuelven a estar disponibles.", codigo: "ReservaService.liberar()" }
+              // es del mismo módulo, pero también la llama pagos: se explica en la ficha de pedidos
+              { de: "back", a: "back", corto: "Cancela y libera", ver: "Cancelar y liberar productos",
+                simple: "El pedido queda cancelado y sus productos vuelven a estar disponibles.", codigo: "PedidoService.cancelar()" },
+              // parte compartida: se explica en la ficha del módulo utils
+              { de: "back", a: "utils", corto: "Pide el correo", devuelve: "Enviado o no", ver: "Enviar un correo",
+                simple: "Le avisa al cliente que su pedido quedó cancelado.",
+                falla: "El pedido queda cancelado, pero el cliente no recibe el correo.", codigo: "EmailService.enviar()" }
             ] }
           ] },
         { de: "back", a: "front", corto: "Confirma", respuesta: true,
@@ -68,8 +72,7 @@ var FICHA = {
 
   // Quién lee o escribe cada tabla se calcula solo desde los pasos.
   tablas: [
-    { base: "ped", tabla: "PEDIDO",  para: "Cada pedido y su estado" },
-    { base: "inv", tabla: "RESERVA", para: "Unidades apartadas para cada pedido" }
+    { base: "ped", tabla: "PEDIDO",  para: "Cada pedido y su estado" }
   ],
 
   parametros: [],

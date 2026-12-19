@@ -7,7 +7,7 @@ Cada ficha es una página interactiva. La lee gente externa al proyecto: debe en
 | Carpeta | Qué es | Cómo se reconoce |
 |---|---|---|
 | `funcionalidades/` | Lo que se hace con la aplicación | La inicia un usuario, otro sistema o una tarea programada |
-| `modulos/` | Módulo o microservicio que se reutiliza | Otro código lo llama directamente |
+| `modulos/` | Parte de un módulo propio que usan varias funcionalidades | Otro módulo del proyecto la llama por un método |
 | `transversales/` | Lo que actúa solo, alrededor de las demás | Nadie lo llama: filtros, aspectos, interceptores |
 
 Las tres usan el mismo formato: una carpeta por ficha, en minúsculas y con guiones, con `datos.js` (lo único que se edita) e `index.html` (copia de `diseno/ficha.html`, sin cambios). Cada ficha se anota en `indice.js` con su carpeta: `"modulos/pedidos"`.
@@ -23,10 +23,10 @@ La IA no ve la **Revisión** que sale al final de la página. Comprueba en `dato
 
 - Cada `de`, `a`, `en`, `canales` y `solo` usa el `id` de una pieza que existe (o `"canal"`).
 - Cada paso tiene `corto` y `simple`; cada condición, `decision`, `simple` y al menos dos caminos, todos con `si` y `pasos`.
-- Cada lectura de base, procedimiento o llamada a un servicio externo tiene `devuelve`.
+- Cada lectura de base, procedimiento o llamada a un servicio tiene `devuelve` (si va por `cola`, no). Cada llamada a un servicio tiene `falla`.
 - Cada `servicio`, `tabla` y parámetro de los pasos está descrito en su lista, con el mismo nombre.
 - Cada parámetro dice de dónde sale y su `formato`. Cada paso que lee una tabla paramétrica lleva `parametros`.
-- Cada pieza `back` tiene `clase`. Si tiene `ficha`, los pasos que la llaman tienen `ver`.
+- Cada módulo es una pieza `back` con `clase: "modulo"`. Cada parte compartida tiene `ficha` en la pieza y `ver` en el paso; cada parte propia está explicada paso a paso.
 - Cada flujo HTTP tiene `envia`, `ejemplo` y `errores`, o una pregunta.
 - Comillas, comas y llaves bien cerradas.
 
@@ -47,31 +47,66 @@ La IA no ve la **Revisión** que sale al final de la página. Comprueba en `dato
 ## Capas: front o app, back y base de datos
 
 - Revisa siempre las tres. Si una no participa, déjala fuera.
-- **Front o app:** cada pantalla va en `pantallas`, con su ruta y componente. El `codigo` del paso entre el usuario y la pantalla es igual al de esa pantalla.
+- **Front o app:** cada pantalla va en `pantallas`, con su ruta y componente. El `codigo` del paso entre el usuario y la pantalla es el de esa pantalla, solo o con el método: `pago.component.enviar()`. Síguelo por dentro, como dice "Front por dentro".
 - **Back:** cada paso que pasa por él lleva `codigo`.
 - **Base de datos:** cada paso que llega a una base lleva `tabla` y `uso`, o `procedimiento`.
 - **Portal web y app:** si el flujo existe en ambos, escríbelo una sola vez con `canales: ["web", "app"]` y marca solo lo que cambia. Si casi todo cambia, haz dos flujos.
 
-## Módulos y microservicios
+### Front por dentro
 
-Cada módulo o microservicio que participa es una pieza propia de tipo `back`, con `clase` y `para` (qué hace aquí). **En un monolito con varios módulos, nunca pongas la aplicación entera como un solo "Back":** una pieza por módulo, con su nombre real (el del `pom.xml` o `build.gradle`), aunque compartan repositorio y base.
+Sigue el front igual que el back, desde que se abre la pantalla. Si al abrirse hace algo (`ngOnInit`, `useEffect`, `initState`), es un flujo propio: "Abrir la pantalla", con `inicia: "Al entrar a la pantalla"` y `endpoint: "GET /ruta"` en el paso que llama al back.
 
-| Al pasar a otro | `clase` | Se reconoce por | En el paso |
+| En el código | Cómo va |
+|---|---|
+| Guard o resolver de la ruta | `validaciones` en la pantalla. Si es igual en todas (sesión), va en `transversales`, como los interceptores |
+| `ngOnInit` y otros métodos que cambian lo que se ve | Flecha de la pantalla a sí misma, con el mismo `id` en `de` y `a` |
+| Respuesta del back (`subscribe`: `next` y `error`, `catchError`) | Condición con un camino para cada una |
+| Validadores del formulario | `validaciones`, antes de llamar al back. `responde` es lo que ve el usuario |
+| `*ngIf`, botón desactivado o ruta que depende de un dato | Condición, si cambia lo que el usuario puede hacer |
+| Datos guardados en el navegador o en un estado (NgRx, `localStorage`) | Dilo en `simple`, si otra pantalla los usa |
+| `ngOnDestroy`, temporizadores, consultas que se repiten | Paso, solo si el usuario lo nota |
+
+- No documentes lo que solo es apariencia, ni cada variable que se asigna. Junta en un paso lo que pasa seguido.
+- Si al abrirse llama a varios endpoints, uno es el paso principal; los que tengan lógica propia van en otro flujo, con `flujo`.
+
+**Microfrontends.** Se reconocen por `ModuleFederationPlugin` (`remotes`, `exposes`), `loadRemoteModule`, `federation.manifest.json`, `registerApplication` (single-spa) o varias aplicaciones en `angular.json`, `nx.json` o `apps/`.
+
+- Cada uno es una pieza `pantalla` con su nombre real, y también la aplicación principal (shell) que los carga. Solo los que participan en esta funcionalidad.
+- **Uno carga a otro:** una flecha entre los dos, con `falla` si no se puede descargar.
+- **Se comunican:** una flecha que dice cómo (evento, ruta, servicio compartido, `localStorage`) y qué dato pasa. Busca quién lo envía **y** quién lo recibe.
+- Su dirección depende del perfil: anota el archivo y la propiedad, nunca el valor.
+- Si varias funcionalidades usan la misma parte de un microfrontend o de una librería propia del front, va una vez en `modulos/`, con `ficha` y `ver`, igual que en el back.
+- Si el código de uno no está abierto, deja su paso con `pendiente: "front"`.
+
+## Módulos y servicios
+
+| Qué es | Cómo se reconoce | Pieza | En el paso |
 |---|---|---|---|
-| Módulo de la misma aplicación | `modulo` | Otro módulo de Maven o Gradle, o paquete principal | `codigo` y `devuelve` |
-| Microservicio, espera respuesta | `microservicio` | `@FeignClient`, `RestTemplate`, `WebClient` | `servicio`, `devuelve` y `falla` |
-| Microservicio, por mensaje | `microservicio` | `KafkaTemplate`, `RabbitTemplate`, `JmsTemplate`; lo reciben `@KafkaListener`, `@RabbitListener`, `@JmsListener` | `cola: "nombre"` y `falla`, sin `devuelve` |
+| **Módulo:** un `.jar` propio del proyecto | Está en los `<modules>` del `pom.xml` (o en `settings.gradle`) y se le llama por un método | `back`, `clase: "modulo"` | `codigo` y `devuelve` |
+| **Servicio web,** REST o SOAP, aunque sea de la misma empresa | `@FeignClient`, `RestTemplate`, `WebClient`, `WebServiceTemplate`, una dirección en un archivo de propiedades | `externo` | `servicio`, `devuelve` y `falla` |
+| **Servicio por cola** | `KafkaTemplate`, `RabbitTemplate`, `JmsTemplate` | `externo` | `cola: "nombre"` y `falla`, sin `devuelve` |
+| **Librería de terceros** (Spring, Lombok) | No es código del proyecto | No se documenta | |
 
-**Cada ficha explica solo su parte.** El módulo principal se explica en la ficha de la funcionalidad. A los otros se les hace una sola flecha, sin contar qué hacen por dentro:
+- Una pieza por módulo, con su nombre real y `para` (qué hace aquí), aunque compartan repositorio y base. **No pongas un proyecto de varios módulos como un solo "Back".** Si el proyecto no tiene módulos, sí es una sola pieza "Back", sin `clase`.
+- **A un servicio no se entra:** anota qué se le pide, qué contesta y en `falla` qué queda a medias, porque lo ya guardado no se deshace solo.
 
-- **Ya tiene ficha en `modulos/`:** pon `ficha: "modulos/pedidos"` en la pieza y `ver: "Nombre exacto del flujo"` en el paso. Para hallar el nombre, busca `nombre:` en ese `datos.js`; no lo leas completo.
-- **No tiene ficha, o le falta ese flujo:** deja la flecha sin `ficha` ni `ver`. No lo investigues por tu cuenta: al terminar, di qué módulos quedaron sin documentar.
+**A un módulo sí se entra.** Sigue solo el recorrido de esta funcionalidad, no el módulo completo. Antes de explicar el método al que se llega, busca en el código quién más lo llama:
 
-**Ficha de un módulo:** cada flujo es algo que ofrece a los demás, con `inicia: "Clase.metodo()"`, el endpoint o `"Mensaje en la cola nombre"`. Documenta solo lo que alguien usa. Quien lo llama es una pieza genérica: `{ id: "otro", nombre: "Quien lo llama", tipo: "persona" }`. No escribas quién lo usa ni si es interno: se calcula.
+| La parte del módulo la usa | Dónde se explica |
+|---|---|
+| **Solo esta funcionalidad** | Aquí mismo, siguiendo el recorrido paso a paso, con el módulo como una pieza más |
+| **Varias funcionalidades** | Una vez, en la ficha del módulo. Aquí va una sola flecha, con `ficha: "modulos/utils"` en la pieza y `ver: "Enviar un correo"` en el paso |
 
-- No cuentan las utilidades ni las librerías (Spring, Lombok): solo módulos propios que deciden, guardan o llaman a otros.
-- `falla` es clave al salir a un microservicio: lo ya guardado no se deshace solo. Di qué queda a medias.
-- Si el código del otro no está en el espacio de trabajo, no supongas qué hace: deja una pregunta.
+- **En el módulo donde empieza la funcionalidad:** lo suyo (endpoint, validaciones, condiciones) se explica aquí. Pero si **otro módulo** también llama a uno de esos métodos, esa parte es compartida: va en la ficha del módulo y aquí queda una flecha del módulo a sí mismo, con el mismo `id` en `de` y `a`, y `ver`. Así las dos funcionalidades llevan a la misma explicación. Si solo se llama desde su propio módulo, se queda aquí.
+- Cuenta funcionalidades, no llamadas: dos llamadas dentro de esta misma no la hacen compartida. Los tests no cuentan.
+- **Compartida y ya documentada:** solo enlázala. Busca `inicia:` y `nombre:` en el `datos.js` del módulo para hallar el flujo; no vuelvas a investigarla.
+- **Compartida y sin documentar:** créala en esta misma conversación, solo esa parte.
+- **Otra funcionalidad ya la explica por dentro:** pásala a la ficha del módulo y deja allá la flecha con `ficha` y `ver`.
+- **El módulo llama a otro módulo:** haz la misma pregunta.
+- Un método que solo da formato a una fecha o un texto no es un paso. Uno que envía, guarda, consulta o decide, sí, aunque el módulo se llame `utils`.
+- Si el código de un módulo no está en el espacio de trabajo, no supongas qué hace: deja una pregunta.
+
+**La ficha de un módulo:** una sola por módulo, en una carpeta con su nombre real. Cada flujo es una **función del módulo**, con `inicia: "Clase.metodo()"`. Dos funciones distintas son dos flujos, nunca dos fichas. Se explica sin nombrar a ninguna funcionalidad, y quien llama es una pieza genérica: `{ id: "otro", nombre: "Quien lo llama", tipo: "persona" }`. No escribas quién la usa, por qué endpoint llega ni si es interno: se calcula.
 
 ## Qué forma usar para cada condición
 
@@ -154,7 +189,8 @@ var FICHA = {
 
   // tipo: persona | tarea | pantalla | app | back | base | externo
   // Escríbelas en ese orden: así se dibujan de izquierda a derecha.
-  // tecnologia y repositorio son opcionales. ficha: solo si ese módulo ya está documentado.
+  // externo = servicio web o cola. tecnologia y repositorio son opcionales.
+  // ficha: solo si el módulo tiene ficha porque usan una parte suya varias funcionalidades.
   piezas: [
     { id: "back", nombre: "pagos", tipo: "back", clase: "modulo", tecnologia: "Spring Boot", repositorio: "tienda-core", para: "Cobra el pedido" },
     { id: "ped", nombre: "pedidos", tipo: "back", clase: "modulo", para: "Entrega el pedido", ficha: "modulos/pedidos" }
@@ -180,8 +216,9 @@ var FICHA = {
         tabla: "TABLA", uso: "lee",   // lee | escribe, cuando "a" es una base
         procedimiento: "PKG.NOMBRE",  // en vez de tabla y uso
         servicio: "Cobrar",           // nombre en "servicios"
-        cola: "pedidos.pagados",      // mensaje a otro microservicio
-        ver: "Consultar un pedido",   // flujo en la ficha del módulo al que llama
+        endpoint: "GET /ruta",        // del front al back, solo si "inicia" no es ya ese endpoint
+        cola: "pedidos.pagados",      // mensaje a un servicio, sin esperar respuesta
+        ver: "Consultar un pedido",   // parte compartida: flujo en la ficha del módulo al que llama
         devuelve: "Datos del pedido", // respuesta de la base, del módulo o del servicio
         logs: "de qué son",           // también vale en una condición
         respuesta: true },            // el paso entero es una respuesta, p. ej. del back a la pantalla

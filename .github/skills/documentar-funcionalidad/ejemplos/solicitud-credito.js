@@ -17,7 +17,7 @@ var FICHA = {
     { id: "usuario",  nombre: "Cliente",           tipo: "persona" },
     { id: "tarea",    nombre: "Tarea nocturna",    tipo: "tarea" },
     { id: "pantalla", nombre: "Web créditos",      tipo: "pantalla", tecnologia: "Angular",     repositorio: "creditos-web" },
-    { id: "back",     nombre: "Back créditos",     tipo: "back",     clase: "microservicio", tecnologia: "Spring Boot", repositorio: "creditos-api", para: "Recibe la solicitud, la valida y decide" },
+    { id: "back",     nombre: "creditos",          tipo: "back",     clase: "modulo", tecnologia: "Spring Boot", repositorio: "creditos-api", para: "Recibe la solicitud, la valida y decide" },
     { id: "bd",       nombre: "CREDITOS",          tipo: "base",     tecnologia: "Oracle" },
     { id: "bdemp",    nombre: "EMPRESAS",          tipo: "base",     tecnologia: "SQL Server" },
     { id: "buro",     nombre: "Central de riesgo", tipo: "externo" }
@@ -134,6 +134,7 @@ var FICHA = {
           simple: "Busca las solicitudes de personas que quedaron pendientes.", codigo: "PersonaRepository.pendientes()" },
         { de: "back", a: "buro", corto: "Consulta el puntaje", devuelve: "Puntaje del cliente",
           simple: "Vuelve a preguntarle a la central de riesgo por cada cliente.",
+          falla: "La solicitud sigue pendiente y se intenta otra vez la noche siguiente.",
           codigo: "BuroClient.consultarPuntaje()", parametros: ["buro.timeout"], servicio: "Consultar puntaje" },
         { en: "back", decision: "¿La central contestó?",
           simple: "Depende de si la central de riesgo ya está disponible.", codigo: "PendientesJob.procesar()",
