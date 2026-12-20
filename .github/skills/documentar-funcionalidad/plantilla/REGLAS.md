@@ -1,3 +1,4 @@
+<!-- Versión de las reglas: 2 -->
 # Reglas para documentar el estado actual
 
 Cada ficha es una página interactiva. La lee gente externa al proyecto: debe entenderse sin conocer el código.
@@ -43,6 +44,7 @@ La IA no ve la **Revisión** que sale al final de la página. Comprueba en `dato
 - Cada parámetro dice de dónde sale y su `formato`. Cada paso que lee una tabla paramétrica lleva `parametros`.
 - Cada módulo es una pieza `back` con `clase: "modulo"`. Cada parte compartida tiene `ficha` en la pieza y `ver` en el paso; cada parte propia está explicada paso a paso.
 - Cada flujo HTTP tiene `envia`, `ejemplo` y `errores`, o una pregunta.
+- Cada salida del código que responde un error tiene su paso, y cada código de `errores` sale de un paso: una validación, un camino o una flecha con `ver`.
 - Comillas, comas y llaves bien cerradas.
 
 ## Contenido
@@ -133,6 +135,20 @@ Sigue el front igual que el back, desde que se abre la pantalla. Si al abrirse h
 
 - `validaciones`: la primera que falla termina el flujo. `si` dice cuándo falla y `responde`, qué recibe el usuario. Si una falla y el flujo sigue, es un camino. Si entre dos hay una consulta, haz dos grupos con la consulta en medio.
 - `reglas`: una fila por combinación, en el orden en que el código las evalúa. El último valor es el resultado, igual al `si` de un camino. Si un dato no importa, escribe "Cualquiera". No inventes combinaciones que el código no contempla.
+
+## Cada salida del código tiene su paso
+
+Soporte sigue los pasos, no la tabla `errores`. Un error que no nace en un paso no se encuentra al diagnosticar. `errores` resume; los pasos explican.
+
+- **Cuenta las salidas:** cada `return`, `throw` o respuesta de error del endpoint o del método que lo atiende es un paso, una validación o un camino. Incluye lo que pasa **antes** de la lógica: leer el cuerpo y los parámetros de la ruta o la consulta.
+- **Abre el código que traduce errores** a respuestas (`h.fallo()`, `@ControllerAdvice`, `@ExceptionHandler`). Cada código que puede dar en este flujo debe salir de un paso; si da uno genérico (500), dilo en `errores`.
+
+**Errores de contrato.** Leer y revisar el cuerpo o los parámetros (`@RequestBody`, `@Valid`, un helper como `httpx.Leer()`) rechaza peticiones mal armadas, no datos mal escritos por el usuario. Un front bien hecho no los provoca; aparecen cuando el front y el back no coinciden, con una app vieja u otro sistema.
+
+- **En el back:** un primer paso de `validaciones`, "Lee la petición", con **cada causa** de rechazo por separado, abriendo el código que lee: tipo de contenido distinto de JSON, campos que no se esperan, contenido de más, cuerpo demasiado grande, campo obligatorio vacío. Nunca lo resumas como "JSON inválido". Si lo usan varias funcionalidades, va una vez en la ficha del módulo y aquí una flecha con `ver`, como cualquier parte compartida.
+- **En el front:** no se repite la revisión. Solo qué ve el usuario cuando llega ese error, en el camino de error de la respuesta.
+- **En `situacion.cuidado`:** si el back rechaza campos que no conoce, agregar un campo en el front antes que en el back hace fallar **todas** las peticiones. Dilo.
+- **Si el rechazo no deja log** (el error se descarta), dilo en `logs` del paso ("Sin log: no queda rastro de la causa") y en `situacion.cuidado`.
 
 ## Parámetros
 

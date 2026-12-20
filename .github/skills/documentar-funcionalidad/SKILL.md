@@ -16,9 +16,11 @@ Si no existe `DocumentacionEstadoActual/`, copia la carpeta `plantilla` de esta 
 cp -r <carpeta de esta skill>/plantilla DocumentacionEstadoActual
 ```
 
-No necesita Node ni instalar nada. Si no puedes ejecutar comandos, pide a la persona que copie la carpeta; no reescribas el diseño a mano. Si `DocumentacionEstadoActual/` ya existe, no la copies encima.
+No necesita Node ni instalar nada. Si no puedes ejecutar comandos, pide a la persona que copie la carpeta; no reescribas el diseño a mano. Si `DocumentacionEstadoActual/` ya existe, no la copies encima: mira su versión, como dice abajo.
 
-**La documentación puede venir ya hecha por otro equipo,** en otra carpeta del área de trabajo o con otro nombre: es la que tiene `indice.js` y `diseno/`. Usa esa; no crees otra ni le cambies el nombre. Si no la encuentras y solo ves una capa, pregunta si el otro equipo ya tiene una. Si su `REGLAS.md` no tiene la parte "Front por dentro", es una versión vieja: copia encima los archivos de `plantilla`, **menos `indice.js`**.
+**Actualizar las reglas, siempre, aunque el cambio sea pequeño:** compara la primera línea de su `REGLAS.md` (`<!-- Versión de las reglas: N -->`) con la de `plantilla/REGLAS.md`. Si no tiene versión o la suya es menor, copia encima los archivos de `plantilla`, **menos `indice.js`**; las fichas no se tocan. Dile a la persona que actualizaste las reglas.
+
+**La documentación puede venir ya hecha por otro equipo,** en otra carpeta del área de trabajo o con otro nombre: es la que tiene `indice.js` y `diseno/`. Usa esa; no crees otra ni le cambies el nombre. Si no la encuentras y solo ves una capa, pregunta si el otro equipo ya tiene una. Revisa su versión igual que arriba.
 
 **Mira qué código está abierto:** `pom.xml` o `build.gradle` es back; `package.json` con Angular, React o Vue es front; `pubspec.yaml` o proyecto Android/iOS es app. Documenta las capas que veas. Para las demás:
 
@@ -43,7 +45,7 @@ Si al mirar el código el cambio altera el orden de los pasos, una condición, a
 **Comprobar una ficha** contra el código, mejor en una conversación nueva. No leas `REGLAS.md` ni cambies nada todavía:
 
 1. Lee su `datos.js` y abre cada clase citada en `codigo`.
-2. Compara: orden de los pasos, condiciones, validaciones, tablas, procedimientos, módulos, servicios, y origen y formato de cada parámetro. Busca también lo que el código hace y la ficha no dice.
+2. Compara: orden de los pasos, condiciones, validaciones, tablas, procedimientos, módulos, servicios, y origen y formato de cada parámetro. Busca también lo que el código hace y la ficha no dice. **Cuenta las salidas de error** del endpoint, desde que lee la petición, y de su manejo de errores: cada una debe tener su paso, y cada código de `errores`, salir de uno.
 3. Responde con una tabla: qué dice la ficha, qué dice el código y dónde. Lo que no pudiste comprobar, dilo aparte. Corrige solo cuando la persona lo apruebe.
 
 **Ficha nueva, capa por completar o cambio grande** (flujos, condiciones, canales):
@@ -56,7 +58,9 @@ No leas `diseno/`, `DISENO.md` ni los `.html`. Mira **un** ejemplo solo si el fo
 
 ## 3. Investigar y preguntar
 
-Trabaja sobre la rama abierta (la de producción), sin cambiarla. Sigue el código desde la pantalla, incluido lo que hace sola al abrirse (`ngOnInit`), o desde el endpoint, hasta la base de datos. Revisa también las anotaciones, aspectos y filtros que lo rodean, y anota en qué pasos hay logs útiles para soporte. **No supongas nada.** Si algo no está en el código, pregunta antes de escribir, con todas las preguntas juntas. Si la persona no lo sabe, déjalo como `pendiente` o en `preguntas`.
+Trabaja sobre la rama abierta (la de producción), sin cambiarla. Sigue el código desde la pantalla, incluido lo que hace sola al abrirse (`ngOnInit`), o desde el endpoint, hasta la base de datos. Revisa también las anotaciones, aspectos y filtros que lo rodean, y anota en qué pasos hay logs útiles para soporte.
+
+**Empieza por la entrada y termina en los errores.** Lo primero que hace un endpoint es leer la petición: abre el código que lee y revisa el cuerpo y los parámetros (`@RequestBody`, `@Valid`, un helper propio) y enumera cada causa de rechazo. Abre también el que traduce errores a respuestas (`@ControllerAdvice`, una función común). Cada salida de error es un paso; anota si deja log. Ver "Cada salida del código tiene su paso" en `REGLAS.md`. **No supongas nada.** Si algo no está en el código, pregunta antes de escribir, con todas las preguntas juntas. Si la persona no lo sabe, déjalo como `pendiente` o en `preguntas`.
 
 **Al llegar a otro módulo del proyecto (un `.jar` propio del `pom.xml`), entra y sigue el recorrido.** Busca quién más llama a ese método:
 
