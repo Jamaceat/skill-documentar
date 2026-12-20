@@ -6,7 +6,7 @@ Léelo solo si vas a entregar o completar una capa, o si un diagrama queda muy g
 
 Una ficha puede empezar con una sola capa y completarse después. Ejemplo: `ejemplos/cancelar-pedido.js`, en la carpeta de la skill.
 
-**Quien entrega (back):** documenta su parte y la conexión (`envia`, `ejemplo`, `errores`). Agrega una pieza para el front, aunque se llame "Front por definir", y deja con `pendiente: "front"` los pasos entre el usuario y la pantalla. Escribe en `preguntas` lo que necesita saber.
+**Quien entrega (back):** documenta su parte y la conexión (`envia`, `ejemplo`, `errores`). Agrega una pieza para el front, aunque se llame "Front por definir" (con `pendiente: "front"`), y deja con `pendiente: "front"` los pasos entre el usuario y la pantalla. Escribe en `preguntas` lo que necesita saber.
 
 **Quien recibe (front o app) se acopla a lo que ya está; no crea otra ficha:**
 
@@ -20,7 +20,7 @@ Una ficha puede empezar con una sola capa y completarse después. Ejemplo: `ejem
    | No está en ninguna | Flujo nuevo en la ficha de esta funcionalidad, con el back pendiente (ver abajo) |
    | El back lo tiene y este front no lo llama | Déjalo y dilo al terminar: puede que lo use otro |
 
-3. **Pieza del front:** si hay una "Front por definir", ponle el nombre real y **conserva su `id`**, para no romper los pasos. Si son varios microfrontends, agrega los demás y reparte los pasos.
+3. **Pieza del front:** si hay una "Front por definir", ponle el nombre real, quítale `pendiente` y **conserva su `id`**, para no romper los pasos. Si son varios microfrontends, agrega los demás y reparte los pasos.
 4. Completa `pantallas`, los pasos con `pendiente: "front"` (quitando `pendiente`) y lo que cambie entre web y app. Lo que la pantalla hace al abrirse va como dice "Front por dentro".
 5. Lleva cada respuesta de `preguntas` a su lugar y borra la pregunta.
 6. **No cambies los pasos del back.** Compara lo que el front envía y espera con `envia`, `ejemplo` y `errores`. Si algo no coincide (un campo, un error que el front no maneja), agrega una pregunta con `para: "back"` o ponlo en `situacion.cuidado`.
@@ -33,7 +33,7 @@ Vale igual al revés: si el front ya dejó su ficha, el back se acopla a ella.
 **Si el front empieza, porque todavía no hay ficha:** ejemplo `ejemplos/mis-pedidos-front.js`.
 
 1. Documenta el front completo, desde que se abre la pantalla.
-2. Agrega una sola pieza para el back, "Back por definir", sin `clase`. El paso que lo llama lleva el `endpoint` real y, en `codigo`, el método del front que hace la llamada.
+2. Agrega una sola pieza para el back, "Back por definir", con `pendiente: "back"` y sin `clase`. El paso que lo llama lleva el `endpoint` real y, en `codigo`, el método del front que hace la llamada.
 3. Después de esa llamada pon `{ de: "back", a: "back", pendiente: "back" }` y luego la respuesta.
 4. `envia` y `ejemplo` salen de los modelos del front; lo que no se vea ahí, no lo pongas. En `preguntas`, con `para: "back"`, escribe lo que el front no deja saber: errores, permisos, qué guarda.
 

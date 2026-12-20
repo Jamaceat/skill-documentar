@@ -6,7 +6,7 @@ Cada ficha es una página interactiva. La lee gente externa al proyecto: debe en
 
 | Carpeta | Qué es | Cómo se reconoce |
 |---|---|---|
-| `funcionalidades/` | Lo que se hace con la aplicación | La inicia un usuario, otro sistema o una tarea programada |
+| `funcionalidades/` | Lo que se hace con la aplicación | La inicia un usuario, otro sistema (comprobado en el código) o una tarea programada |
 | `modulos/` | Parte de un módulo propio que usan varias funcionalidades | Otro módulo del proyecto la llama por un método |
 | `transversales/` | Lo que actúa solo, alrededor de las demás | Nadie lo llama: filtros, aspectos, interceptores |
 
@@ -36,6 +36,7 @@ Las tres usan el mismo formato: una carpeta por ficha, en minúsculas y con guio
 La IA no ve la **Revisión** que sale al final de la página. Comprueba en `datos.js`:
 
 - Cada `de`, `a`, `en`, `canales` y `solo` usa el `id` de una pieza que existe (o `"canal"`).
+- Cada pieza que inicia o recibe un flujo (persona, pantalla, externo, tarea) se ve en el código, o se llama "… por definir", con `pendiente` y una pregunta.
 - Cada paso tiene `corto` y `simple`; cada condición, `decision`, `simple` y al menos dos caminos, todos con `si` y `pasos`.
 - Cada lectura de base, procedimiento o llamada a un servicio tiene `devuelve` (si va por `cola`, no). Cada llamada a un servicio tiene `falla`.
 - Cada `servicio`, `tabla` y parámetro de los pasos está descrito en su lista, con el mismo nombre.
@@ -177,7 +178,9 @@ Pregunta clave: si se quita, ¿cambia lo que le pasa al usuario o a los datos de
 
 ## No suponer: preguntar o dejar el espacio
 
-Que exista un endpoint no prueba que una pantalla lo use. Busca en el código de **ambos** lados; si no está, **pregunta antes de escribir**, con las preguntas juntas; si nadie lo sabe, deja `pendiente` en el paso y la duda en `preguntas`. Nunca lo rellenes con lo "normal".
+Ninguna pieza se deduce de para qué sirve un endpoint. Quien lo llama (persona, pantalla, otro sistema, tarea) debe verse en el código: una llamada, un cliente, una propiedad con la dirección, un cron. Búscalo en el código de **ambos** lados; si no está, **pregunta antes de escribir**, con las preguntas juntas. Si nadie lo sabe, usa una pieza "Front por definir" o "Sistema por definir" con `pendiente` (el equipo que debe confirmarla; si no es una pantalla, normalmente `back`), deja `pendiente` en el paso y la duda en `preguntas`. Nunca lo rellenes con lo "normal". No digas que algo no existe si solo revisaste una parte: di dónde buscaste.
+
+Ejemplo: `GET /.well-known/jwks.json` existe, pero nada en el código lo llama. No es "Sistema que verifica accesos": es `{ id: "verif", nombre: "Sistema por definir", tipo: "externo", pendiente: "back" }`, el primer paso `{ de: "verif", a: "api", pendiente: "back" }` y la pregunta "¿Qué sistema pide las llaves?".
 
 Para cada endpoint confirma:
 
@@ -205,6 +208,7 @@ var FICHA = {
   // Escríbelas en ese orden: así se dibujan de izquierda a derecha.
   // externo = servicio web o cola. tecnologia y repositorio son opcionales.
   // ficha: solo si el módulo tiene ficha porque usan una parte suya varias funcionalidades.
+  // pendiente: front | app | back | base | negocio, en una pieza "… por definir": quién debe decir cuál es.
   piezas: [
     { id: "back", nombre: "pagos", tipo: "back", clase: "modulo", tecnologia: "Spring Boot", repositorio: "tienda-core", para: "Cobra el pedido" },
     { id: "ped", nombre: "pedidos", tipo: "back", clase: "modulo", para: "Entrega el pedido", ficha: "modulos/pedidos" }

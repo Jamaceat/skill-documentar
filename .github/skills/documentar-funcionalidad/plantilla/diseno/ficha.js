@@ -144,20 +144,56 @@ const usoDe = (fl, base, tabla) => unicos(fl.todos.filter(n => n.a === base && n
 const lienzo = (w, h, que, dentro, y0 = 0) =>
   `<svg viewBox="0 ${y0} ${w} ${h-y0}" style="width:${w}px;max-width:100%;min-width:${Math.round(w*.84)}px" role="img" aria-label="${que}">${PUNTA}${dentro}</svg>`;
 
+/* El SVG no parte el texto: se mide con la misma fuente del diagrama para que no se salga de su caja.
+   cortar = una línea con "…"; partir = varias líneas, y la última con "…" si aún no cabe. */
+const medidor = document.createElement("canvas").getContext("2d");
+const medir = (t, px = 14, peso = 400) => {
+  medidor.font = `${peso} ${px}px system-ui, "Segoe UI", sans-serif`;
+  return medidor.measureText(t).width;
+};
+const cortar = (t, ancho, px, peso) => {
+  t = String(t ?? "");
+  if (ancho <= 0 || medir(t, px, peso) <= ancho) return t;
+  while (t && medir(t + "…", px, peso) > ancho) t = t.slice(0, -1);
+  return t.trimEnd() + "…";
+};
+const partir = (t, ancho, max, px, peso) => {
+  const lineas = [];
+  let resto = String(t ?? "").trim();
+  while (resto && lineas.length < max - 1 && medir(resto, px, peso) > ancho) {
+    const palabras = resto.split(" ");
+    let n = 1;
+    while (n < palabras.length && medir(palabras.slice(0, n + 1).join(" "), px, peso) <= ancho) n++;
+    lineas.push(cortar(palabras.slice(0, n).join(" "), ancho, px, peso));
+    resto = palabras.slice(n).join(" ");
+  }
+  if (resto) lineas.push(cortar(resto, ancho, px, peso));
+  return lineas;
+};
+// texto completo al pasar el mouse, solo si se cortó
+const completo = (t, visto) => visto.replace(/\s+/g, " ") !== String(t ?? "").replace(/\s+/g, " ") ? `<title>${esc(t)}</title>` : "";
+
+// pieza pendiente: falta que un equipo diga cuál es; se dibuja punteada y lo dice en vez de la tecnología
+const subtitulo = p => p.pendiente ? `Falta definir: ${EQUIPOS[p.pendiente] || p.pendiente}` : p.tecnologia || "";
+const lineasPieza = (p, w) => [...partir(p.nombre, w - 16, 2, 14, 600), ...partir(subtitulo(p), w - 16, 2, 12)].length;
 function caja(p, x, y, w, h, on) {
-  return `<g class="pieza ${on ? "on" : ""}"><rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="8"/>
-    <text x="${x}" y="${p.tecnologia ? y-3 : y+5}">${esc(p.nombre)}</text><text class="tipo" x="${x}" y="${y+15}">${esc(p.tecnologia)}</text></g>`;
+  const nombre = partir(p.nombre, w - 16, 2, 14, 600), sub = partir(subtitulo(p), w - 16, 2, 12);
+  const alto = nombre.length*17 + sub.length*15, y0 = y - alto/2 + 13;
+  const linea = (t, i, clase = "") => `<text ${clase} x="${x}" y="${y0 + i}">${esc(t)}</text>`;
+  return `<g class="pieza ${p.pendiente ? "pend" : ""} ${on ? "on" : ""}">${completo(p.nombre, nombre.join(" ")) || completo(subtitulo(p), sub.join(" "))}<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="8"/>
+    ${nombre.map((t, i) => linea(t, i*17)).join("")}${sub.map((t, i) => linea(t, nombre.length*17 + i*15 - 1, 'class="tipo"')).join("")}</g>`;
 }
 // rótulo de la capa (front, back, base de datos...) encima de sus piezas
 const banda = (texto, x, w) => `<g class="banda"><rect x="${x}" y="1" width="${w}" height="21" rx="4"/><text x="${x+w/2}" y="16">${texto}</text></g>`;
 
 function mapa(fl, s) {
-  const col = {persona:0, tarea:0, pantalla:1, app:1, back:2, base:3, externo:3}, W = 160, H = 62, pos = {};
+  const col = {persona:0, tarea:0, pantalla:1, app:1, back:2, base:3, externo:3}, W = 160, pos = {};
+  const H = Math.max(62, ...fl.piezas.map(p => lineasPieza(p, W)*16 + 14)), sep = H + 30;
   const grupos = [[],[],[],[]];
   fl.piezas.forEach(p => grupos[col[p.tipo]].push(p));
   const usadas = grupos.filter(g => g.length), ancho = 170 + (usadas.length-1)*230;
-  const alto = Math.max(...usadas.map(g => g.length))*92 + 34, on = activas(s);
-  usadas.forEach((g, c) => g.forEach((p, i) => pos[p.id] = {x: 85 + c*230, y: alto/2 + 12 + (i - (g.length-1)/2)*92, c}));
+  const alto = Math.max(...usadas.map(g => g.length))*sep + 34, on = activas(s);
+  usadas.forEach((g, c) => g.forEach((p, i) => pos[p.id] = {x: 85 + c*230, y: alto/2 + 12 + (i - (g.length-1)/2)*sep, c}));
   const linea = (de, a, on) => {
     const A = pos[de], B = pos[a], d = Math.sign(B.c - A.c), v = Math.sign(B.y - A.y);
     const p = d ? [A.x+d*W/2, A.y, B.x-d*W/2, B.y] : [A.x, A.y+v*H/2, B.x, B.y-v*H/2];
@@ -173,6 +209,8 @@ function mapa(fl, s) {
 // ↗ = el módulo llamado lo explica en su propia ficha
 const marcaLog = n => (n.logs ? '<tspan class="log" dx="6">▤</tspan>' : "") + (n.ver ? '<tspan class="log" dx="6">↗</tspan>' : "");
 const avisoLog = n => n.logs ? `<title>Hay logs aquí: ${esc(n.logs)}</title>` : "";
+const LARGO = 180;   // ancho de unas 20 letras: lo que puede ocupar un rótulo de flecha aunque la flecha sea corta
+const marcas = n => (n.logs ? 18 : 0) + (n.ver ? 18 : 0);   // ancho de ▤ y ↗
 
 function secuencia(fl, s) {
   const sep = 168, ancho = Math.max(fl.piezas.length*sep, 520), paso = ancho/fl.piezas.length, on = activas(s);
@@ -193,28 +231,32 @@ function secuencia(fl, s) {
     if (vuelve) {
       y += 34;
       vuelta = `<path class="flecha" d="M${b} ${y-8}H${a + (a > b ? -2 : 2)}" stroke-dasharray="6 4" marker-end="url(#${es ? "pa" : "p"})"/>
-        <text class="vuelta" x="${(a+b)/2}" y="${y-15}">${esc(vuelve)}</text>`;
+        <text class="vuelta" x="${(a+b)/2}" y="${y-15}">${esc(cortar(vuelve, Math.max(Math.abs(a-b) - 20, LARGO), 13))}</text>`;
     }
     const punta = es ? "pa" : n.pendiente ? "pm" : "p";
-    return `<g class="msj ${n.pendiente ? "pend" : ""} ${es ? "on" : ""}" data-ir="${n.num}">${avisoLog(n)}<rect class="zona" x="${Math.min(a,b)}" y="${yy-26}" width="${Math.abs(a-b) || 120}" height="${vuelve ? 70 : 36}"/>${vuelta}
+    // una flecha corta deja salir su rótulo; solo se corta lo que pasa del largo que permite la regla (20 letras)
+    const libre = Math.max((propio ? paso - 30 : Math.abs(a-b) - 20) - medir(n.num + " ", 14, 700) - marcas(n), LARGO);
+    const corto = cortar(n.corto, libre, 14, 700);
+    return `<g class="msj ${n.pendiente ? "pend" : ""} ${es ? "on" : ""}" data-ir="${n.num}">${avisoLog(n) || completo(n.corto, corto)}<rect class="zona" x="${Math.min(a,b)}" y="${yy-26}" width="${Math.abs(a-b) || 120}" height="${vuelve ? 70 : 36}"/>${vuelta}
       <path class="flecha" d="${d}" ${n.respuesta ? 'stroke-dasharray="6 4"' : ""} marker-end="url(#${punta})"/>
-      <text x="${propio ? Math.min(a + 60, ancho - 12 - `${n.num} ${n.corto}`.length*4.4) : (a+b)/2}" y="${propio ? yy-14 : yy-8}">${n.num} ${esc(n.corto)}${marcaLog(n)}</text></g>`;
+      <text x="${propio ? Math.min(a + 60, ancho - 12 - medir(`${n.num} ${corto}`, 14, 700)/2) : (a+b)/2}" y="${propio ? yy-14 : yy-8}">${n.num} ${esc(corto)}${marcaLog(n)}</text></g>`;
   };
   // paso que continúa en otro flujo u otra ficha
   const enlace = (n, prof) => {
-    const x0 = 5 + prof*9, y0 = y + 12, es = n.num === s.num;
+    const x0 = 5 + prof*9, y0 = y + 12, es = n.num === s.num, todo = `${n.num} ${n.corto} ▸ ${n.flujo || "otra ficha"}`, visto = cortar(todo, ancho - 2*x0 - 24, 14, 700);
     y = y0 + 38;
-    return `<g class="rotulo enlazado ${es ? "on" : ""}" data-ir="${n.num}"><rect x="${x0}" y="${y0}" width="${ancho - 2*x0}" height="34" rx="5"/>
-      <text x="${x0+12}" y="${y0+22}">${n.num} ${esc(n.corto)} ▸ ${esc(n.flujo || "otra ficha")}</text></g>`;
+    return `<g class="rotulo enlazado ${es ? "on" : ""}" data-ir="${n.num}">${completo(todo, visto)}<rect x="${x0}" y="${y0}" width="${ancho - 2*x0}" height="34" rx="5"/>
+      <text x="${x0+12}" y="${y0+22}">${esc(visto)}</text></g>`;
   };
   const condicion = (n, prof) => {
     const x0 = 5 + prof*9, w = ancho - 2*x0, y0 = y + 12, es = n.num === s.num;
+    const decision = cortar(n.decision, w - 24 - medir(n.num + " ", 14, 700) - marcas(n), 14, 700);
     fondos += `<rect class="fondo" x="${x0}" y="${y0}" width="${w}" height="34"/>`;
-    let g = `<g class="rotulo ${es ? "on" : ""}" data-ir="${n.num}">${avisoLog(n)}<rect class="zona" x="${x0}" y="${y0}" width="${w}" height="34"/>
-      <text x="${x0+12}" y="${y0+22}">${n.num} ${esc(n.decision)}${marcaLog(n)}</text></g>`;
+    let g = `<g class="rotulo ${es ? "on" : ""}" data-ir="${n.num}">${avisoLog(n) || completo(n.decision, decision)}<rect class="zona" x="${x0}" y="${y0}" width="${w}" height="34"/>
+      <text x="${x0+12}" y="${y0+22}">${n.num} ${esc(decision)}${marcaLog(n)}</text></g>`;
     y = y0 + 34;
     n.caminos.forEach((c, i) => {
-      const y1 = y, si = i === camino(n), k = fondos.length;
+      const y1 = y, si = i === camino(n), k = fondos.length, rotuloCamino = `${letra(i)}. ${c.si}`, vistoCamino = cortar(rotuloCamino, w - 24, 14, 700);
       y += 28;
       const plegado = !si && c.pasos.length > 0 && despliegue(fl) === "uno";
       const dentro = plegado ? "" : dibujar(c.pasos, prof + 1), cuantos = aplanar(c.pasos).length;
@@ -228,8 +270,8 @@ function secuencia(fl, s) {
       // el fondo del camino va antes que los de sus condiciones internas
       fondos = fondos.slice(0, k) + `<rect class="fondo ${si ? "elegida" : ""}" x="${x0}" y="${y1}" width="${w}" height="${y-y1}"/>` + fondos.slice(k);
       g += `<g class="rama ${si ? "elegida" : ""}"><path class="corte" d="M${x0} ${y1}h${w}"/>
-        <g class="rotulo" data-camino="${i}" data-de="${n.num}"><rect class="zona" x="${x0}" y="${y1}" width="${w}" height="26"/>
-        <text x="${x0+12}" y="${y1+20}">${letra(i)}. ${esc(c.si)}</text>${cola}</g>${dentro}</g>`;
+        <g class="rotulo" data-camino="${i}" data-de="${n.num}">${completo(rotuloCamino, vistoCamino)}<rect class="zona" x="${x0}" y="${y1}" width="${w}" height="26"/>
+        <text x="${x0+12}" y="${y1+20}">${esc(vistoCamino)}</text>${cola}</g>${dentro}</g>`;
     });
     g += `<rect class="marco ${es ? "on" : ""}" x="${x0}" y="${y0}" width="${w}" height="${y-y0}" rx="5" pointer-events="none"/>`;
     y += 4;
@@ -238,16 +280,20 @@ function secuencia(fl, s) {
   // validaciones agrupadas: todas deben cumplirse; la lista sale en el panel
   const validar = (n, prof) => {
     const x0 = 5 + prof*9, y0 = y + 12, es = n.num === s.num, cuantas = n.validaciones.length;
+    const cuenta = ` (${cuantas} ${cuantas === 1 ? "revisión" : "revisiones"})`;
+    const corto = cortar(n.corto, ancho - 2*x0 - 24 - medir(n.num + " " + cuenta, 14, 700) - marcas(n), 14, 700);
     y = y0 + 56;
-    return `<g class="rotulo enlazado ${es ? "on" : ""}" data-ir="${n.num}">${avisoLog(n)}<rect x="${x0}" y="${y0}" width="${ancho - 2*x0}" height="52" rx="5"/>
-      <text x="${x0+12}" y="${y0+21}">${n.num} ${esc(n.corto)} (${cuantas} ${cuantas === 1 ? "revisión" : "revisiones"})${marcaLog(n)}</text>
+    return `<g class="rotulo enlazado ${es ? "on" : ""}" data-ir="${n.num}">${avisoLog(n) || completo(n.corto, corto)}<rect x="${x0}" y="${y0}" width="${ancho - 2*x0}" height="52" rx="5"/>
+      <text x="${x0+12}" y="${y0+21}">${n.num} ${esc(corto)}${cuenta}${marcaLog(n)}</text>
       <text class="fin" x="${x0+12}" y="${y0+42}">■ Si una falla, el flujo termina aquí</text></g>`;
   };
   const dibujar = (ns, prof) => ns.map(n => n.caminos ? condicion(n, prof) : n.validaciones ? validar(n, prof) : n.en ? enlace(n, prof) : flecha(n)).join("");
   const cuerpo = dibujar(fl.nodos, 0), alto = y + 14;
   // las piezas van en un dibujo aparte para que sigan a la vista al bajar
-  return `<div class="cabezas" style="min-width:${Math.round(ancho*.84)}px">${lienzo(ancho, 89, "Piezas que participan",
-    bandas + fl.piezas.map(p => caja(p, x(p.id), 60, 148, 54, on.includes(p.id))).join(""))}</div>` +
+  // las cajas crecen si un nombre ocupa dos líneas o la pieza está por definir
+  const H = Math.max(54, ...fl.piezas.map(p => lineasPieza(p, 148)*16 + 10));
+  return `<div class="cabezas" style="min-width:${Math.round(ancho*.84)}px">${lienzo(ancho, 35 + H, "Piezas que participan",
+    bandas + fl.piezas.map(p => caja(p, x(p.id), 33 + H/2, 148, H, on.includes(p.id))).join(""))}</div>` +
     lienzo(ancho, alto, "Diagrama de secuencia", fondos +
       fl.piezas.map(p => `<path class="via" d="M${x(p.id)} 88V${alto}" stroke-dasharray="4 5"/>`).join("") + cuerpo, 88);
 }
@@ -294,7 +340,8 @@ function porCompletar() {
     const pasos = F.flatMap((fl, i) => unicos(fl.todos.filter(n => n.pendiente === k).map(n => n.num)).map(num =>
       `Documentar <button class="enlace" data-flujo="${i}" data-ir="${num}" data-bajar>${esc(fl.nombre)}, paso ${num}</button>`));
     const dudas = (MIA.preguntas || []).filter(p => p.para === k).map(p => txt(p.pregunta));
-    return [nombre, [...dudas, ...pasos]];
+    const piezas = MIA.piezas.filter(p => p.pendiente === k).map(p => `Definir quién es <strong>${esc(p.nombre)}</strong>`);
+    return [nombre, [...piezas, ...dudas, ...pasos]];
   }).filter(([, l]) => l.length);
   return filas.length ? `<section class="caja falta"><h2>Por completar</h2>${filas.map(([n, l]) => `<div><h3>${n}</h3>${lista(l)}</div>`).join("")}</section>` : "";
 }

@@ -119,6 +119,9 @@ var FICHA, FICHAS, TABLAS;
       const fuente = JSON.stringify(F);
       if (!["verde", "amarillo", "rojo"].includes(F.estado)) mal(`estado "${F.estado}" no es verde, amarillo ni rojo`);
       F.piezas.forEach(p => TIPOS.includes(p.tipo) || mal(`la pieza "${p.id}" tiene un tipo desconocido: ${p.tipo}`));
+      // pieza por definir: dice qué equipo debe confirmarla y se pinta distinta
+      F.piezas.filter(p => p.pendiente && !EQUIPOS.includes(p.pendiente)).forEach(p => mal(`la pieza "${p.id}": "pendiente" debe ser ${EQUIPOS.join(", ")}`));
+      F.piezas.filter(p => /por definir/i.test(p.nombre) && !p.pendiente).forEach(p => mal(`la pieza "${p.id}" está por definir; agrega pendiente con el equipo que debe confirmarla: ${EQUIPOS.join(", ")}`));
       const pieza = k => F.piezas.find(p => p.id === k);
       const backs = F.piezas.filter(p => p.tipo === "back");
       F.piezas.filter(p => p.clase && (p.tipo !== "back" || p.clase !== "modulo")).forEach(p => mal(p.clase === "microservicio"
@@ -126,6 +129,7 @@ var FICHA, FICHAS, TABLAS;
       if (backs.length > 1) backs.filter(p => !p.clase).forEach(p => ojo(`la pieza "${p.id}": hay varias de tipo back; si es un módulo del proyecto agrega clase: "modulo", y si es otro sistema usa tipo "externo"`));
       F.piezas.filter(p => p.ficha && !carpetas.includes(p.ficha)).forEach(p => mal(`la pieza "${p.id}" enlaza "${p.ficha}", que no está en indice.js`));
       const tablas = [], parametros = [], externos = [], equipos = [];
+      F.piezas.filter(p => EQUIPOS.includes(p.pendiente)).forEach(p => { equipos.push(p.pendiente); pendientes.add(`por definir, para ${p.pendiente}: la pieza "${p.nombre}"`); });
       const {parametricas = [], otras = []} = TABLAS || {}, porClasificar = new Set();
       const clasificar = nombre => parametricas.includes(nombre) || otras.includes(nombre) || porClasificar.add(nombre);
       const servicios = F.servicios || [], usados = new Set();

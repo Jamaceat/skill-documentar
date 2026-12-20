@@ -17,7 +17,7 @@ var FICHA = {
   // tipo: persona | tarea | pantalla | app | back | base | externo
   piezas: [
     { id: "usuario", nombre: "Cliente",           tipo: "persona" },
-    { id: "front",   nombre: "Front por definir", tipo: "pantalla" },
+    { id: "front",   nombre: "Front por definir", tipo: "pantalla", pendiente: "front" },
     { id: "back",    nombre: "pedidos",           tipo: "back", clase: "modulo", tecnologia: "Spring Boot", repositorio: "tienda-core", para: "Revisa si se puede cancelar, cancela el pedido y libera sus productos", ficha: "modulos/pedidos" },
     { id: "utils",   nombre: "utils",             tipo: "back", clase: "modulo", tecnologia: "Spring Boot", repositorio: "tienda-core", para: "Envía el correo al cliente", ficha: "modulos/utils" },
     { id: "ped",     nombre: "PEDIDOS",           tipo: "base", tecnologia: "PostgreSQL" }

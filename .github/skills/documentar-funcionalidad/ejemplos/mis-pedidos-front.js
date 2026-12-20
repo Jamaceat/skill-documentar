@@ -19,7 +19,7 @@ var FICHA = {
     { id: "shell",   nombre: "tienda-shell",     tipo: "pantalla", tecnologia: "Angular", repositorio: "tienda-shell" },
     { id: "lista",   nombre: "mf-pedidos",       tipo: "pantalla", tecnologia: "Angular", repositorio: "mf-pedidos" },
     { id: "detalle", nombre: "mf-detalle",       tipo: "pantalla", tecnologia: "Angular", repositorio: "mf-detalle" },
-    { id: "back",    nombre: "Back por definir", tipo: "back" }
+    { id: "back",    nombre: "Back por definir", tipo: "back", pendiente: "back" }
   ],
 
   pantallas: [

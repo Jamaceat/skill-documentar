@@ -3,14 +3,14 @@
   --oscuro:#002d53; --marca:#0097d5; --claro:#f3f4f8; --sobre-marca:#001d38;
   --fondo:var(--claro); --hoja:#fff; --tinta:var(--oscuro); --suave:#4d647a; --linea:#d3dae3;
   --acento:#00729f; --tinte:#e2f3fb; --param:#6f3fa8; --param-f:#f1eafa;
-  --ok:#1b7a48; --medio:#946000; --mal:#b3362b; --codigo:#e9edf3;
+  --ok:#1b7a48; --medio:#946000; --medio-f:#fdf3e1; --mal:#b3362b; --codigo:#e9edf3;
   --funcionalidades:var(--oscuro); --modulos:var(--marca); --transversales:var(--claro);
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
   --fondo:#00111f; --hoja:#071f35; --tinta:var(--claro); --suave:#a3b6c8; --linea:#24435f;
   --acento:#3db8ec; --tinte:#0a3a5c; --param:#cdb0f5; --param-f:#33264a;
-  --ok:#63cf95; --medio:#e5b04c; --mal:#ff9387; --codigo:#12304b;
+  --ok:#63cf95; --medio:#e5b04c; --medio-f:#3a2c0e; --mal:#ff9387; --codigo:#12304b;
   color-scheme:dark;
 }}
 *{box-sizing:border-box}
@@ -134,6 +134,10 @@ svg{display:block;margin:auto;height:auto;font:14px system-ui,"Segoe UI",sans-se
 .pieza text{fill:var(--tinta);text-anchor:middle;font-weight:600}
 .pieza .tipo{fill:var(--suave);font-weight:400;font-size:12px}
 .pieza.on rect{fill:var(--tinte);stroke:var(--acento);stroke-width:2.5}
+/* pieza por definir: mismo ámbar que los pasos pendientes */
+.pieza.pend rect{fill:var(--medio-f);stroke:var(--medio);stroke-dasharray:6 4}
+.pieza.pend .tipo{fill:var(--medio);font-weight:600}
+.pieza.pend.on rect{stroke-width:2.5}
 .via{stroke:var(--linea);stroke-width:2;fill:none}
 .flecha{stroke:var(--suave);stroke-width:1.5;fill:none}
 .pend>.flecha{stroke:var(--medio)}.msj.pend text{fill:var(--medio);font-weight:600}
