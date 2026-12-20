@@ -10,6 +10,20 @@ Cada ficha es una página interactiva. La lee gente externa al proyecto: debe en
 | `modulos/` | Parte de un módulo propio que usan varias funcionalidades | Otro módulo del proyecto la llama por un método |
 | `transversales/` | Lo que actúa solo, alrededor de las demás | Nadie lo llama: filtros, aspectos, interceptores |
 
+**Qué es una funcionalidad.** Algo que una persona logra con la aplicación, de principio a fin: "Cancelar un pedido", "Pedir un crédito". Se nombra con verbo y objeto, como lo diría el usuario, no como se llama en el código.
+
+No es un endpoint, una pantalla ni una clase: suele usar varios. Abarca todo lo que la aplicación hace para que la persona lo logre, y cada parte es un flujo de la misma ficha:
+
+- las pantallas propias de ese objetivo y lo que cargan al abrirse;
+- cada endpoint que esas pantallas llaman;
+- lo que la termina después sin la persona: tareas programadas, colas.
+
+**¿Es otra funcionalidad?** Pregúntate si la persona busca lograr otra cosa. Si sí, es otra ficha, aunque use la misma pantalla, endpoint o tablas: "Cancelar" y "Devolver" un pedido son dos. Si es un paso para lograr lo mismo, es un flujo de esta.
+
+**Si empieza en la pantalla de otra funcionalidad** (el botón "Cancelar" está en el detalle de "Ver mis pedidos"), esa pantalla no se documenta aquí: la ficha empieza en la acción y dice desde dónde se llega.
+
+**Si piden algo amplio** ("documenta pedidos"), no hagas una ficha gigante: lista las funcionalidades que ves en el código y pregunta cuáles documentar.
+
 Las tres usan el mismo formato: una carpeta por ficha, en minúsculas y con guiones, con `datos.js` (lo único que se edita) e `index.html` (copia de `diseno/ficha.html`, sin cambios). Cada ficha se anota en `indice.js` con su carpeta: `"modulos/pedidos"`.
 
 - No leas `diseno/` ni los `.html`. Para actualizar, cambia solo el dato afectado; no reescribas la ficha.
