@@ -242,10 +242,16 @@ function secuencia(fl, s) {
       <text x="${propio ? Math.min(a + 60, ancho - 12 - medir(`${n.num} ${corto}`, 14, 700)/2) : (a+b)/2}" y="${propio ? yy-14 : yy-8}">${n.num} ${esc(corto)}${marcaLog(n)}</text></g>`;
   };
   // paso que continúa en otro flujo u otra ficha
+  // validaciones y enlaces ocurren en una sola pieza: van como nota sobre su línea, de unas dos columnas,
+  // corrida hacia adentro si la pieza está en un borde (o en el borde de la condición que la contiene)
+  const nota = (n, prof) => {
+    const borde = 5 + prof*9, w = Math.min(2*paso - 16, ancho - 2*borde);
+    return {x0: Math.min(Math.max(x(n.en) - w/2, borde), ancho - borde - w), w};
+  };
   const enlace = (n, prof) => {
-    const x0 = 5 + prof*9, y0 = y + 12, es = n.num === s.num, todo = `${n.num} ${n.corto} ▸ ${n.flujo || "otra ficha"}`, visto = cortar(todo, ancho - 2*x0 - 24, 14, 700);
+    const {x0, w} = nota(n, prof), y0 = y + 12, es = n.num === s.num, todo = `${n.num} ${n.corto} ▸ ${n.flujo || "otra ficha"}`, visto = cortar(todo, w - 24, 14, 700);
     y = y0 + 38;
-    return `<g class="rotulo enlazado ${es ? "on" : ""}" data-ir="${n.num}">${completo(todo, visto)}<rect x="${x0}" y="${y0}" width="${ancho - 2*x0}" height="34" rx="5"/>
+    return `<g class="rotulo enlazado ${es ? "on" : ""}" data-ir="${n.num}">${completo(todo, visto)}<rect x="${x0}" y="${y0}" width="${w}" height="34" rx="5"/>
       <text x="${x0+12}" y="${y0+22}">${esc(visto)}</text></g>`;
   };
   const condicion = (n, prof) => {
@@ -279,13 +285,13 @@ function secuencia(fl, s) {
   };
   // validaciones agrupadas: todas deben cumplirse; la lista sale en el panel
   const validar = (n, prof) => {
-    const x0 = 5 + prof*9, y0 = y + 12, es = n.num === s.num, cuantas = n.validaciones.length;
+    const {x0, w} = nota(n, prof), y0 = y + 12, es = n.num === s.num, cuantas = n.validaciones.length;
     const cuenta = ` (${cuantas} ${cuantas === 1 ? "revisión" : "revisiones"})`;
-    const corto = cortar(n.corto, ancho - 2*x0 - 24 - medir(n.num + " " + cuenta, 14, 700) - marcas(n), 14, 700);
+    const corto = cortar(n.corto, w - 24 - medir(n.num + " " + cuenta, 14, 700) - marcas(n), 14, 700);
     y = y0 + 56;
-    return `<g class="rotulo enlazado ${es ? "on" : ""}" data-ir="${n.num}">${avisoLog(n) || completo(n.corto, corto)}<rect x="${x0}" y="${y0}" width="${ancho - 2*x0}" height="52" rx="5"/>
+    return `<g class="rotulo enlazado ${es ? "on" : ""}" data-ir="${n.num}">${avisoLog(n) || completo(n.corto, corto)}<rect x="${x0}" y="${y0}" width="${w}" height="52" rx="5"/>
       <text x="${x0+12}" y="${y0+21}">${n.num} ${esc(corto)}${cuenta}${marcaLog(n)}</text>
-      <text class="fin" x="${x0+12}" y="${y0+42}">■ Si una falla, el flujo termina aquí</text></g>`;
+      <text class="fin" x="${x0+12}" y="${y0+42}">${esc(cortar("■ Si una falla, el flujo termina aquí", w - 24, 14, 700))}</text></g>`;
   };
   const dibujar = (ns, prof) => ns.map(n => n.caminos ? condicion(n, prof) : n.validaciones ? validar(n, prof) : n.en ? enlace(n, prof) : flecha(n)).join("");
   const cuerpo = dibujar(fl.nodos, 0), alto = y + 14;
