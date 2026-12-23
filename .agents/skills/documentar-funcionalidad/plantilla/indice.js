@@ -1,4 +1,4 @@
-// Una línea por ficha, con su carpeta: "funcionalidades/...", "modulos/..." o "transversales/...".
+// Una línea por ficha, con su carpeta: "funcionalidades/cancelar-un-pedido".
 // El resto del índice lo calcula indice.html.
 var FICHAS = [
 ];

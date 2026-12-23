@@ -1,15 +1,16 @@
-<!-- Versión de las reglas: 2 -->
+<!-- Versión de las reglas: 4 -->
 # Reglas para documentar el estado actual
 
 Cada ficha es una página interactiva. La lee gente externa al proyecto: debe entenderse sin conocer el código.
 
-## Dónde va cada cosa
+## Solo funcionalidades, cada una completa
 
-| Carpeta | Qué es | Cómo se reconoce |
-|---|---|---|
-| `funcionalidades/` | Lo que se hace con la aplicación | La inicia un usuario, otro sistema (comprobado en el código) o una tarea programada |
-| `modulos/` | Parte de un módulo propio que usan varias funcionalidades | Otro módulo del proyecto la llama por un método |
-| `transversales/` | Lo que actúa solo, alrededor de las demás | Nadie lo llama: filtros, aspectos, interceptores |
+Solo hay una carpeta: `funcionalidades/`. No hay fichas de módulos ni de transversales, y una ficha no enlaza a otra.
+
+**Cada ficha cuenta todo lo que pasa en su funcionalidad, de principio a fin,** aunque otra ficha ya cuente una parte igual: el mismo método, el mismo endpoint, la misma pantalla o el mismo filtro. Lo repetido se repite. Quien la lee no debe abrir otra ficha para entenderla.
+
+- Al documentar, puedes leer el fragmento de otra ficha que ya recorre esa parte para partir de él, pero compruébalo en el código y cópialo en esta.
+- Al cambiar una parte repetida, búscala en todos los `datos.js` y cámbiala en todas las fichas donde está. La página lo ayuda: en el panel de cada paso dice en qué otras fichas está el mismo método.
 
 **Qué es una funcionalidad.** Algo que una persona logra con la aplicación, de principio a fin: "Cancelar un pedido", "Pedir un crédito". Se nombra con verbo y objeto, como lo diría el usuario, no como se llama en el código.
 
@@ -21,12 +22,13 @@ No es un endpoint, una pantalla ni una clase: suele usar varios. Abarca todo lo 
 
 **¿Es otra funcionalidad?** Pregúntate si la persona busca lograr otra cosa. Si sí, es otra ficha, aunque use la misma pantalla, endpoint o tablas: "Cancelar" y "Devolver" un pedido son dos. Si es un paso para lograr lo mismo, es un flujo de esta.
 
-**Si empieza en la pantalla de otra funcionalidad** (el botón "Cancelar" está en el detalle de "Ver mis pedidos"), esa pantalla no se documenta aquí: la ficha empieza en la acción y dice desde dónde se llega.
+**Si empieza en la pantalla de otra funcionalidad** (el botón "Cancelar" está en el detalle de "Ver mis pedidos"), la ficha también cuenta cómo se llega: un primer flujo, "Llegar a la pantalla", con lo que esa pantalla carga al abrirse, aunque la otra ficha lo repita. Solo lo necesario para llegar al botón, no las demás acciones de esa pantalla.
 
-**Si piden algo amplio** ("documenta pedidos"), no hagas una ficha gigante: lista las funcionalidades que ves en el código y pregunta cuáles documentar.
+**Si piden algo amplio** ("documenta pedidos" o "documenta el módulo utils"), no hagas una ficha gigante: lista las funcionalidades que ves en el código y pregunta cuáles documentar.
 
-Las tres usan el mismo formato: una carpeta por ficha, en minúsculas y con guiones, con `datos.js` (lo único que se edita) e `index.html` (copia de `diseno/ficha.html`, sin cambios). Cada ficha se anota en `indice.js` con su carpeta: `"modulos/pedidos"`.
+Una carpeta por ficha, en minúsculas y con guiones, con `datos.js` (lo único que se edita) e `index.html` (copia de `diseno/ficha.html`, sin cambios). Cada ficha se anota en `indice.js` con su carpeta: `"funcionalidades/cancelar-un-pedido"`.
 
+- Lee antes `PROYECTO.md`: lo que el equipo ya sabe del proyecto (bases, servicios, consejos). Si el código dice otra cosa, vale el código; avísalo.
 - No leas `diseno/` ni los `.html`. Para actualizar, cambia solo el dato afectado; no reescribas la ficha.
 - En `datos.js` usa `var FICHA`, no `const`. Omite las listas que no apliquen.
 - ¿No existe `diseno/`? Lee `DISENO.md` una vez para instalarla.
@@ -42,9 +44,13 @@ La IA no ve la **Revisión** que sale al final de la página. Comprueba en `dato
 - Cada lectura de base, procedimiento o llamada a un servicio tiene `devuelve` (si va por `cola`, no). Cada llamada a un servicio tiene `falla`.
 - Cada `servicio`, `tabla` y parámetro de los pasos está descrito en su lista, con el mismo nombre.
 - Cada parámetro dice de dónde sale y su `formato`. Cada paso que lee una tabla paramétrica lleva `parametros`.
-- Cada módulo es una pieza `back` con `clase: "modulo"`. Cada parte compartida tiene `ficha` en la pieza y `ver` en el paso; cada parte propia está explicada paso a paso.
-- Cada flujo HTTP tiene `envia`, `ejemplo` y `errores`, o una pregunta.
-- Cada salida del código que responde un error tiene su paso, y cada código de `errores` sale de un paso: una validación, un camino o una flecha con `ver`.
+- Cada módulo es una pieza `back` con `clase: "modulo"`, y lo que hace está explicado paso a paso, aunque otra ficha también lo explique. No hay `ver`, `ficha` ni `transversales`.
+- Si cambiaste una parte que también está en otras fichas (mismo `codigo`, endpoint o tabla), la cambiaste en todas.
+- Cada `inicia` usa una forma de "Cómo empieza cada flujo", y cada llamada al back lleva su `endpoint`.
+- Cada flujo que llama un endpoint tiene `envia`, `ejemplo` y `errores`, o una pregunta.
+- Cada salida del código que responde un error tiene su paso, y cada código de `errores` sale de un paso: una validación o un camino, también los que salen de un filtro o de otro módulo.
+- Cada pieza `base` sale del datasource que usa este recorrido, sin bases de más, y ninguna pieza `externo` llega por un datasource.
+- Buscaste sesión, auditoría, caché, reintentos, transacciones y manejo de errores, y los que actúan aquí están en cada flujo.
 - Comillas, comas y llaves bien cerradas.
 
 ## Contenido
@@ -53,10 +59,12 @@ La IA no ve la **Revisión** que sale al final de la página. Comprueba en `dato
 - **Nunca** contraseñas, IP, cadenas de conexión ni datos reales de clientes.
 - `simple`, `para`, `falla` y `fin` van en lenguaje cotidiano, sin nombres de clases ni siglas. Una o dos frases.
 - `corto` es el texto de la flecha: 2 o 3 palabras, máximo 20 letras.
+- Una parte repetida se escribe igual en todas las fichas (mismo `codigo`, `tabla` y `corto`): así se encuentra al buscarla.
 - **Toda pregunta muestra su respuesta:** `devuelve` dice qué contesta la base o el servicio, en máximo 22 letras. Al escribir en una base se dibuja "Guardado" solo. No crees un paso aparte para esa respuesta.
 - `codigo` es solo `Clase.metodo()`. No pegues código.
 - Documenta solo las condiciones que cambian **a dónde va** o **qué resultado da**.
-- Del JSON de respuesta pon un ejemplo corto y explica solo los campos que confunden. El detalle completo va en `contrato`.
+- `envia` y `ejemplo` son cortos: de una lista, un solo elemento. Explica en `campos` solo los que confunden. El detalle completo va en `contrato`.
+- **Archivos y textos largos** (Base64, PDF, imagen, XML): nunca pegues el contenido; descríbelo entre paréntesis, con cómo viaja: `foto: "(archivo JPG o PNG, máximo 5 MB, en Base64)"`, `"(archivo PDF, en multipart/form-data)"`. Si la respuesta es el archivo: `ejemplo: { archivo: "(descarga de un PDF)" }`. El tipo y el tamaño, solo si están en el código.
 - No escribas lo que se calcula solo: resúmenes, quién usa cada tabla o módulo, dónde influye cada parámetro y numeración. No menciones números de paso.
 - Actualiza `"Última revisión"` cada vez que compruebes la ficha contra el código.
 - `"Último RQ o GP"`: el último requerimiento que la modificó, tal como lo escriba la persona. Pregúntalo al crear y en cada actualización; reemplaza el anterior. Si no lo sabe, `"[?]"`. No lo deduzcas de ramas ni commits. Va en la primera línea de `ficha`, con su comentario, para que cualquiera lo cambie a mano.
@@ -75,7 +83,8 @@ Sigue el front igual que el back, desde que se abre la pantalla. Si al abrirse h
 
 | En el código | Cómo va |
 |---|---|
-| Guard o resolver de la ruta | `validaciones` en la pantalla. Si es igual en todas (sesión), va en `transversales`, como los interceptores |
+| Guard o resolver de la ruta | `validaciones` en la pantalla, aunque sea igual en todas (sesión) |
+| Interceptor HTTP que cambia lo que ve el usuario (lleva al inicio de sesión con un 401) | En el camino de error de la respuesta |
 | `ngOnInit` y otros métodos que cambian lo que se ve | Flecha de la pantalla a sí misma, con el mismo `id` en `de` y `a` |
 | Respuesta del back (`subscribe`: `next` y `error`, `catchError`) | Condición con un camino para cada una |
 | Validadores del formulario | `validaciones`, antes de llamar al back. `responde` es lo que ve el usuario |
@@ -92,7 +101,7 @@ Sigue el front igual que el back, desde que se abre la pantalla. Si al abrirse h
 - **Uno carga a otro:** una flecha entre los dos, con `falla` si no se puede descargar.
 - **Se comunican:** una flecha que dice cómo (evento, ruta, servicio compartido, `localStorage`) y qué dato pasa. Busca quién lo envía **y** quién lo recibe.
 - Su dirección depende del perfil: anota el archivo y la propiedad, nunca el valor.
-- Si varias funcionalidades usan la misma parte de un microfrontend o de una librería propia del front, va una vez en `modulos/`, con `ficha` y `ver`, igual que en el back.
+- Lo que hace una librería propia del front o la parte de un microfrontend que usan varias funcionalidades se explica aquí, igual que un módulo del back.
 - Si el código de uno no está abierto, deja su paso con `pendiente: "front"`.
 
 ## Módulos y servicios
@@ -100,30 +109,47 @@ Sigue el front igual que el back, desde que se abre la pantalla. Si al abrirse h
 | Qué es | Cómo se reconoce | Pieza | En el paso |
 |---|---|---|---|
 | **Módulo:** un `.jar` propio del proyecto | Está en los `<modules>` del `pom.xml` (o en `settings.gradle`) y se le llama por un método | `back`, `clase: "modulo"` | `codigo` y `devuelve` |
-| **Servicio web,** REST o SOAP, aunque sea de la misma empresa | `@FeignClient`, `RestTemplate`, `WebClient`, `WebServiceTemplate`, una dirección en un archivo de propiedades | `externo` | `servicio`, `devuelve` y `falla` |
+| **Servicio web,** REST o SOAP, aunque sea de la misma empresa | `@FeignClient`, `RestTemplate`, `WebClient`, `WebServiceTemplate`, una dirección `http` en un archivo de propiedades. Si es `jdbc:` o un datasource, es una base | `externo` | `servicio`, `devuelve` y `falla` |
 | **Servicio por cola** | `KafkaTemplate`, `RabbitTemplate`, `JmsTemplate` | `externo` | `cola: "nombre"` y `falla`, sin `devuelve` |
 | **Librería de terceros** (Spring, Lombok) | No es código del proyecto | No se documenta | |
 
 - Una pieza por módulo, con su nombre real y `para` (qué hace aquí), aunque compartan repositorio y base. **No pongas un proyecto de varios módulos como un solo "Back".** Si el proyecto no tiene módulos, sí es una sola pieza "Back", sin `clase`.
 - **A un servicio no se entra:** anota qué se le pide, qué contesta y en `falla` qué queda a medias, porque lo ya guardado no se deshace solo.
 
-**A un módulo sí se entra.** Sigue solo el recorrido de esta funcionalidad, no el módulo completo. Antes de explicar el método al que se llega, busca en el código quién más lo llama:
+**A un módulo sí se entra, siempre.** Sigue el recorrido de esta funcionalidad dentro de él, paso a paso, con el módulo como una pieza más, aunque otras funcionalidades también lo llamen. No hace falta buscar quién más lo usa.
 
-| La parte del módulo la usa | Dónde se explica |
-|---|---|
-| **Solo esta funcionalidad** | Aquí mismo, siguiendo el recorrido paso a paso, con el módulo como una pieza más |
-| **Varias funcionalidades** | Una vez, en la ficha del módulo. Aquí va una sola flecha, con `ficha: "modulos/utils"` en la pieza y `ver: "Enviar un correo"` en el paso |
-
-- **En el módulo donde empieza la funcionalidad:** lo suyo (endpoint, validaciones, condiciones) se explica aquí. Pero si **otro módulo** también llama a uno de esos métodos, esa parte es compartida: va en la ficha del módulo y aquí queda una flecha del módulo a sí mismo, con el mismo `id` en `de` y `a`, y `ver`. Así las dos funcionalidades llevan a la misma explicación. Si solo se llama desde su propio módulo, se queda aquí.
-- Cuenta funcionalidades, no llamadas: dos llamadas dentro de esta misma no la hacen compartida. Los tests no cuentan.
-- **Compartida y ya documentada:** solo enlázala. Busca `inicia:` y `nombre:` en el `datos.js` del módulo para hallar el flujo; no vuelvas a investigarla.
-- **Compartida y sin documentar:** créala en esta misma conversación, solo esa parte.
-- **Otra funcionalidad ya la explica por dentro:** pásala a la ficha del módulo y deja allá la flecha con `ficha` y `ver`.
-- **El módulo llama a otro módulo:** haz la misma pregunta.
+- Sigue solo lo que hace en esta funcionalidad, no el módulo completo.
+- **El módulo llama a otro módulo:** entra también, igual.
 - Un método que solo da formato a una fecha o un texto no es un paso. Uno que envía, guarda, consulta o decide, sí, aunque el módulo se llame `utils`.
 - Si el código de un módulo no está en el espacio de trabajo, no supongas qué hace: deja una pregunta.
 
-**La ficha de un módulo:** una sola por módulo, en una carpeta con su nombre real. Cada flujo es una **función del módulo**, con `inicia: "Clase.metodo()"`. Dos funciones distintas son dos flujos, nunca dos fichas. Se explica sin nombrar a ninguna funcionalidad, y quien llama es una pieza genérica: `{ id: "otro", nombre: "Quien lo llama", tipo: "persona" }`. No escribas quién la usa, por qué endpoint llega ni si es interno: se calcula.
+## Bases de datos: salen de los datasource
+
+**Es una base, nunca un servicio, todo a lo que se llega por un datasource,** aunque sea de otro equipo, esté en otro servidor o la clase se llame `...Client` o `...Service`. Decide cómo se conecta, no el nombre: abre la clase que hace la llamada hasta ver si usa JDBC o HTTP.
+
+**Solo los de esta funcionalidad.** El proyecto puede tener más datasource: no los documentes ni los menciones.
+
+1. **Parte del recorrido:** anota cada clase del flujo que lee o guarda datos, también en los otros módulos.
+2. **Busca el datasource de cada una,** antes de escribir las piezas. Si hay varios, no supongas el principal: lo dicen `basePackages` y `entityManagerFactoryRef` de `@EnableJpaRepositories`, `@MapperScan`, `@Qualifier` o el `JdbcTemplate` que recibe la clase. Si no aparece ahí, busca `datasource`, `jdbc`, `jndi`, `DataSource`, `persistence.xml`, `AbstractRoutingDataSource` y `MongoTemplate`, también en la configuración del servidor. De los archivos de propiedades mira solo los nombres, nunca los valores: `grep -rhoE "^[^#=:]*(datasource|jdbc|jndi)[^=:]*"`.
+3. **Una pieza `base` por cada base del recorrido.** `nombre`: el de la base o esquema (`@Table(schema = …)`, el `DataSource`, el JNDI). `tecnologia`: la del driver o dialecto. Si el nombre no queda claro, o no sabes si dos datasource son la misma base, pregunta.
+
+- Llegan por datasource: `JdbcTemplate`, `EntityManager`, `JpaRepository`, `@Mapper` de MyBatis, `SimpleJdbcCall`, `@Procedure`. El paso lleva `tabla` y `uso`, o `procedimiento`; nunca `servicio`.
+- **Enlace entre bases** (`TABLA@ENLACE`, un sinónimo): la otra también es una pieza `base`. Si no sabes cuál es, pregunta.
+- **Una ficha que ya la tiene como servicio está mal:** cambia la pieza a `tipo: "base"`, sus pasos a `tabla` y `uso`, quítala de `servicios` y clasifica sus tablas. Búscala en las demás fichas y corrígela también.
+
+## Cómo empieza cada flujo
+
+`inicia` dice **qué lo dispara**, nunca el endpoint. El endpoint va en `endpoint`, en el paso que llama al back, y la página lo muestra debajo. Es igual en back, front y microfrontends. Usa solo estas formas:
+
+| Qué lo dispara | `inicia` |
+|---|---|
+| Se abre la pantalla (`ngOnInit`) | `Al entrar a la pantalla` |
+| El usuario hace algo | `Al pulsar "Cancelar"`, `Al elegir un pedido`, `Al escribir el radicado` |
+| Otro microfrontend le avisa | `Al recibir el evento "pedido-elegido"` |
+| Tarea programada | `Automático, 2:00 a. m.` |
+| Cola u otro sistema | `Al llegar un mensaje a pedidos.pagados`, `Cuando lo llama facturación` |
+| Otro flujo de esta ficha | `Desde "Pagar un pedido"` |
+| No se ve en el código (solo está el back) | `Por confirmar`, con una pregunta para el front |
 
 ## Qué forma usar para cada condición
 
@@ -145,10 +171,10 @@ Soporte sigue los pasos, no la tabla `errores`. Un error que no nace en un paso 
 
 **Errores de contrato.** Leer y revisar el cuerpo o los parámetros (`@RequestBody`, `@Valid`, un helper como `httpx.Leer()`) rechaza peticiones mal armadas, no datos mal escritos por el usuario. Un front bien hecho no los provoca; aparecen cuando el front y el back no coinciden, con una app vieja u otro sistema.
 
-- **En el back:** un primer paso de `validaciones`, "Lee la petición", con **cada causa** de rechazo por separado, abriendo el código que lee: tipo de contenido distinto de JSON, campos que no se esperan, contenido de más, cuerpo demasiado grande, campo obligatorio vacío. Nunca lo resumas como "JSON inválido". Si lo usan varias funcionalidades, va una vez en la ficha del módulo y aquí una flecha con `ver`, como cualquier parte compartida.
+- **En el back:** un primer paso de `validaciones`, "Lee la petición", con **cada causa** de rechazo por separado, abriendo el código que lee: tipo de contenido distinto de JSON, campos que no se esperan, contenido de más, cuerpo demasiado grande, campo obligatorio vacío. Nunca lo resumas como "JSON inválido". Va en cada flujo que lee una petición, aunque el código que lee sea común a todos.
 - **En el front:** no se repite la revisión. Solo qué ve el usuario cuando llega ese error, en el camino de error de la respuesta.
 - **En `situacion.cuidado`:** si el back rechaza campos que no conoce, agregar un campo en el front antes que en el back hace fallar **todas** las peticiones. Dilo.
-- **Si el rechazo no deja log** (el error se descarta), dilo en `logs` del paso ("Sin log: no queda rastro de la causa") y en `situacion.cuidado`.
+- **Si el rechazo no deja log** (el error se descarta), dilo en `simple` del paso y en `situacion.cuidado`. No uses `logs`: marcaría el paso como si dejara uno.
 
 ## Parámetros
 
@@ -178,14 +204,18 @@ Lo que sale de un archivo de propiedades depende del perfil que se ejecute: **an
 - **Servicio web:** descríbelo una vez en `servicios` y nómbralo en cada paso con `servicio`. La dirección suele estar partida: `propiedad` es la parte que sale del archivo y `ruta`, la que pone la clase que llama.
 - **Procedimiento:** basta con `procedimiento: "PAQUETE.NOMBRE"` en el paso, en lugar de `tabla`, y `devuelve`. Búscalo en `@Procedure`, `SimpleJdbcCall`, `StoredProcedureQuery`, `CallableStatement` o `{call ...}`. Su código no está en el repositorio: no supongas qué tablas toca ni qué decide.
 
-## Comportamiento transversal y logs
+## Lo que actúa alrededor: filtros, aspectos, interceptores y logs
 
-Pregunta clave: si se quita, ¿cambia lo que le pasa al usuario o a los datos de **esta** funcionalidad?
+No tienen ficha propia. Pregunta clave: si se quita, ¿cambia lo que le pasa al usuario o a los datos de **esta** funcionalidad? Si sí, va en el flujo, aunque actúe igual en todas.
 
 | Caso | Ejemplo | Dónde va |
 |---|---|---|
-| Actúa igual en todas | Sesión, auditoría, manejo general de errores | Nómbralo en `transversales`, con `ficha` si ya existe en `transversales/`. Si el usuario ve el error, va en `errores` |
-| Actúa distinto aquí | Un rol propio, un reintento que repite un cobro, una caché con datos viejos | Paso o condición del flujo |
+| Puede rechazar la petición | Sesión, permisos, un rol | `validaciones` al inicio del flujo, con lo que responde (401, 403) |
+| Traduce errores a respuestas | `@ControllerAdvice`, manejo general de errores | En cada salida de error, como dice "Cada salida del código tiene su paso", y en `errores` |
+| Guarda algo de cada petición | Auditoría en una tabla | Siempre: paso que escribe en esa tabla. Di si queda guardado aunque el flujo falle |
+| Caché | `@Cacheable`, un mapa en memoria | Condición "¿… en memoria?": "Sí", sin pasos; "No", con la lectura. Cuánto dura, en `simple`; el efecto de un dato viejo, en `situacion.cuidado` |
+| Reintento | `@Retryable`, Resilience4j | Condición después de la llamada: "No" repite el paso, con cuántas veces. Si repetir puede duplicar algo (un cobro), en `falla` y en `situacion.cuidado` |
+| Deshace lo guardado | `@Transactional` | En `falla` del paso que puede fallar: qué se deshace y qué no (servicios, colas, otra base) |
 | Logs | Error de la pasarela | Texto corto en `logs` del paso o condición donde salen |
 | Métricas y tiempos | Tiempo de respuesta | No se documentan |
 
@@ -223,11 +253,10 @@ var FICHA = {
   // tipo: persona | tarea | pantalla | app | back | base | externo
   // Escríbelas en ese orden: así se dibujan de izquierda a derecha.
   // externo = servicio web o cola. tecnologia y repositorio son opcionales.
-  // ficha: solo si el módulo tiene ficha porque usan una parte suya varias funcionalidades.
   // pendiente: front | app | back | base | negocio, en una pieza "… por definir": quién debe decir cuál es.
   piezas: [
     { id: "back", nombre: "pagos", tipo: "back", clase: "modulo", tecnologia: "Spring Boot", repositorio: "tienda-core", para: "Cobra el pedido" },
-    { id: "ped", nombre: "pedidos", tipo: "back", clase: "modulo", para: "Entrega el pedido", ficha: "modulos/pedidos" }
+    { id: "ped", nombre: "pedidos", tipo: "back", clase: "modulo", para: "Entrega el pedido" }
   ],
 
   // en: id de una pieza de tipo pantalla o app
@@ -238,7 +267,7 @@ var FICHA = {
 
   flujos: [ {
     nombre: "", para: "",
-    inicia: "POST /ruta",        // o "Automático, cada 5 minutos"
+    inicia: "Al pulsar \"Pagar\"",   // qué lo dispara, nunca el endpoint: ver "Cómo empieza cada flujo"
     envia: {}, ejemplo: {},      // JSON de ida y de vuelta. Si no lo sabes, no lo pongas: saldrá "sin confirmar"
     errores: { 409: "" },        // {} = ninguno especial
     campos: {},                  // opcional: campos que confunden
@@ -250,9 +279,8 @@ var FICHA = {
         tabla: "TABLA", uso: "lee",   // lee | escribe, cuando "a" es una base
         procedimiento: "PKG.NOMBRE",  // en vez de tabla y uso
         servicio: "Cobrar",           // nombre en "servicios"
-        endpoint: "GET /ruta",        // del front al back, solo si "inicia" no es ya ese endpoint
+        endpoint: "GET /ruta",        // siempre que el front u otro sistema llama al back
         cola: "pedidos.pagados",      // mensaje a un servicio, sin esperar respuesta
-        ver: "Consultar un pedido",   // parte compartida: flujo en la ficha del módulo al que llama
         devuelve: "Datos del pedido", // respuesta de la base, del módulo o del servicio
         logs: "de qué son",           // también vale en una condición
         respuesta: true },            // el paso entero es una respuesta, p. ej. del back a la pantalla
@@ -289,7 +317,6 @@ var FICHA = {
   parametros: [ { nombre: "", base: "bd", tabla: "PARAMETRO",   // u origen: "application.yml", sin valor
     filtro: "MODULO = 'PAGOS'",  // opcional
     valor: "", formato: "", siEstaMal: "", controla: "", siCambia: "", cuando: "", codigo: "" } ],
-  transversales: [ { nombre: "Sesión y permisos", ficha: "transversales/sesion-y-permisos" } ],
   situacion: { funciona: [], falla: [], falta: [], cuidado: [] },
   contrato: ""                   // enlace a Swagger / OpenAPI
 };

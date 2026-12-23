@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estado actual de las funcionalidades</title>
+<link rel="stylesheet" href="diseno/ficha.css">
+</head>
+<body>
+<main>
+  <h1>Estado actual de las funcionalidades</h1>
+  <p class="resumen">Qué hace cada parte de la aplicación, qué toca y cómo está hoy.</p>
+  <label class="buscar">Buscar por nombre, módulo, pantalla, endpoint, tabla, procedimiento, parámetro o servicio
+    <input type="search" id="q" autocomplete="off"></label>
+  <div id="lista" aria-live="polite"><p class="nada">Cargando…</p></div>
+  <div id="revision"></div>
+</main>
+<script src="diseno/revisar.js"></script>
+<script src="indice.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const plano = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const lista = (a, f) => a.length ? `<ul>${a.map(i => `<li>${f(i)}</li>`).join("")}</ul>` : '<span class="nota">No aplica</span>';
+const codigo = t => `<code>${esc(t)}</code>`;
+const VACIA = {resumen: "No se pudo leer. Mira la revisión al final.", estado: "rojo", estadoTexto: "Con error", falta: [], capas: [], inicia: [], flujos: [], tablas: [], externos: []};
+let filas = [];
+
+const COLUMNAS = [
+  ["Capas", i => lista(i.capas, esc)],
+  ["Cómo empieza", i => lista(i.inicia, t => `${esc(t[0])}<span class="nota">${pintarEndpoints(t)}</span>`)],
+  ["Tablas y procedimientos", i => lista(i.tablas, codigo)],
+  ["Servicios", i => lista(i.externos, esc)]
+];
+
+function pintar() {
+  const palabras = plano($("q").value).split(/\s+/).filter(Boolean);
+  const salen = filas.filter(i => { const t = plano(Object.values(i).flat().join(" ")); return palabras.every(p => t.includes(p)); });
+  $("lista").innerHTML = salen.length ? `<h2>Funcionalidades (${salen.length})</h2><p class="guia">Lo que logra un usuario, otro sistema o una tarea programada. Cada ficha la cuenta completa, de principio a fin.</p><div class="caja tabla"><table><thead><tr>${
+      ["Nombre", "Estado", ...COLUMNAS.map(c => c[0])].map(c => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${
+      salen.map(i => `<tr><th scope="row"><a href="${esc(i.carpeta)}/index.html"><strong>${esc(i.nombre)}</strong></a><span class="nota descripcion">${esc(i.resumen)}</span></th>
+      <td><p class="estado ${esc(i.estado)}">${esc(i.estadoTexto)}</p>${i.falta.length ? `<span class="duda">falta: ${esc(i.falta.join(", "))}</span>` : ""}</td>${
+      COLUMNAS.map(c => `<td>${c[1](i)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+    : `<p class="nada">${filas.length ? "Nada coincide con la búsqueda." : FICHAS ? "Todavía no hay fichas. Al crear una, agrega su carpeta en indice.js." : "No se pudo leer indice.js. Ábrelo en VS Code: marca el error en rojo."}</p>`;
+}
+
+(async () => {
+  const revisiones = [], fichas = {};
+  for (const id of FICHAS || []) {
+    fichas[id] = await leerFicha(id);
+    revisiones.push(revisarFicha(fichas[id], id));
+  }
+  compararFichas(fichas).repetidos.forEach(r => revisiones.find(x => x.id === r.id).avisos.push(r.mensaje));
+  filas = revisiones.map(r => ({carpeta: r.id, ...(r.entrada || {...VACIA, nombre: r.id})}));
+  $("q").addEventListener("input", pintar);
+  pintar();
+  if (filas.length) pintarRevision($("revision"), revisiones);
+})();
+</script>
+</body>
+</html>

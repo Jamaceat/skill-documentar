@@ -20,7 +20,7 @@ var FICHA = {
     { id: "back",     nombre: "creditos",          tipo: "back",     clase: "modulo", tecnologia: "Spring Boot", repositorio: "creditos-api", para: "Recibe la solicitud, la valida y decide" },
     { id: "bd",       nombre: "CREDITOS",          tipo: "base",     tecnologia: "Oracle" },
     { id: "bdemp",    nombre: "EMPRESAS",          tipo: "base",     tecnologia: "SQL Server" },
-    { id: "buro",     nombre: "Central de riesgo", tipo: "externo" }
+    { id: "buro",     nombre: "Central de riesgo", tipo: "externo",  tecnologia: "REST" }
   ],
 
   pantallas: [
@@ -33,17 +33,20 @@ var FICHA = {
     {
       nombre: "Pedir un crédito",
       para: "Registrar una solicitud nueva y decidir si se aprueba",
-      inicia: "POST /creditos",
+      inicia: "Al pulsar \"Enviar\"",
       envia: { tipoCliente: "N", monto: 10000000, meses: 24 },
-      errores: { 400: "El monto o el plazo no son válidos", 422:"El monto supera el máximo permitido" },
+      errores: { 400: "La petición está mal armada, o el monto o el plazo no son válidos", 422: "El monto supera el máximo permitido" },
       ejemplo: { radicado: "CR-10293", estado: 2, cuota: 412500 },
       campos: { estado: "1 = pendiente, 2 = aprobado, 3 = rechazado", cuota: "Valor mensual en pesos, ya incluye seguro" },
       pasos: [
         { de: "usuario", a: "pantalla", corto: "Llena el formulario",
           simple: "El cliente escribe cuánto dinero necesita y a cuántos meses lo quiere pagar.",
           codigo: "solicitud-credito.component" },
-        { de: "pantalla", a: "back", corto: "Envía solicitud",
+        { de: "pantalla", a: "back", corto: "Envía solicitud", endpoint: "POST /creditos",
           simple: "La pantalla envía la solicitud al sistema.", codigo: "CreditoController.crear()" },
+        { en: "back", corto: "Lee la petición", simple: "Revisa que lo enviado esté bien armado.", codigo: "CreditoController.crear()", validaciones: [
+            { si: "El JSON está mal escrito o vacío", responde: "400, sin detalle" },
+            { si: "El tipo de cliente no es N ni J", responde: "400, \"Tipo de cliente inválido\"", codigo: "CreditoRequest.tipoCliente" } ] },
         { de: "back", a: "bd", corto: "Lee el máximo", devuelve: "Monto máximo", tabla: "PARAMETRO", uso: "lee",
           simple: "El sistema revisa cuál es el monto máximo permitido.",
           codigo: "ParametroService.obtener()", parametros: ["MONTO_MAXIMO"] },
@@ -94,7 +97,7 @@ var FICHA = {
     {
       nombre: "Consultar una solicitud",
       para: "Ver en qué va una solicitud ya creada",
-      inicia: "GET /creditos/{radicado}",
+      inicia: "Al escribir el radicado",
       envia: {},
       errores: { 404: "El radicado no existe" },
       ejemplo: { radicado: "CR-10293", estado: 1 },
@@ -102,7 +105,7 @@ var FICHA = {
       pasos: [
         { de: "usuario", a: "pantalla", corto: "Escribe el radicado",
           simple: "El cliente escribe el número que recibió al pedir el crédito.", codigo: "consulta-credito.component" },
-        { de: "pantalla", a: "back", corto: "Pide el estado",
+        { de: "pantalla", a: "back", corto: "Pide el estado", endpoint: "GET /creditos/{radicado}",
           simple: "La pantalla le pide al sistema los datos de esa solicitud.", codigo: "CreditoController.consultar()" },
         { en: "back", decision: "¿Cómo empieza el radicado?",
           simple: "Las primeras letras indican en qué base de datos buscar.", codigo: "ConsultaService.buscar()",
@@ -116,9 +119,10 @@ var FICHA = {
                 simple: "Busca la solicitud entre las de empresas.", codigo: "EmpresaRepository.buscar()" }
             ] }
           ] },
+        { en: "back", corto: "Revisa que exista", simple: "Sin solicitud no hay estado que mostrar.", codigo: "ConsultaService.buscar()",
+          validaciones: [ { si: "El radicado no existe o no empieza por CR ni EM", responde: "404, \"Solicitud no encontrada\"" } ] },
         { de: "back", a: "pantalla", corto: "Devuelve el estado", respuesta: true,
-          simple: "El sistema devuelve el estado de la solicitud.",
-          falla: "Si el radicado no existe, se muestra \"Solicitud no encontrada\".", codigo: "CreditoController.consultar()" },
+          simple: "El sistema devuelve el estado de la solicitud.", codigo: "CreditoController.consultar()" },
         { de: "pantalla", a: "usuario", corto: "Muestra el estado", respuesta: true,
           simple: "El cliente ve si está pendiente, aprobada o rechazada.", codigo: "consulta-credito.component" }
       ]
@@ -177,8 +181,6 @@ var FICHA = {
       siCambia: "Si se sube, hay menos pendientes pero el cliente espera más.",
       cuando: "Al arrancar: hay que reiniciar", codigo: "BuroClient.init()" }
   ],
-
-  transversales: [ { nombre: "Sesión y permisos", ficha: "transversales/sesion-y-permisos" }, { nombre: "Auditoría" } ],
 
   situacion: {
     funciona: ["Pedir un crédito de principio a fin", "Consultar una solicitud por su radicado"],

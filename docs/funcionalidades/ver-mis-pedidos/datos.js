@@ -37,7 +37,7 @@ var FICHA = {
     {
       nombre: "Abrir la lista",
       para: "Cargar el microfrontend de pedidos y mostrar los del cliente",
-      inicia: "Al entrar a la pantalla",
+      inicia: "Al pulsar \"Mis pedidos\"",
       envia: {},
       ejemplo: { pedidos: [ { id: "PD-5521", fecha: "2026-12-10", estado: "ENTREGADO" } ] },   // sale del modelo del front
       pasos: [
@@ -100,8 +100,6 @@ var FICHA = {
       ]
     }
   ],
-
-  transversales: [ { nombre: "Sesión y permisos", ficha: "transversales/sesion-y-permisos" } ],
 
   situacion: {
     funciona: ["Ver la lista y el detalle", "Si un microfrontend no carga, el resto de la página sigue funcionando"],

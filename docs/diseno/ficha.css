@@ -4,7 +4,6 @@
   --fondo:var(--claro); --hoja:#fff; --tinta:var(--oscuro); --suave:#4d647a; --linea:#d3dae3;
   --acento:#00729f; --tinte:#e2f3fb; --param:#6f3fa8; --param-f:#f1eafa;
   --ok:#1b7a48; --medio:#946000; --medio-f:#fdf3e1; --mal:#b3362b; --codigo:#e9edf3;
-  --funcionalidades:var(--oscuro); --modulos:var(--marca); --transversales:var(--claro);
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
@@ -22,16 +21,12 @@ h1{font-size:2.1rem;line-height:1.15;margin:34px 0 8px;text-wrap:balance}
 h2{font-size:1.35rem;margin:48px 0 4px}
 h3{font-size:1rem;margin:0 0 6px}
 p{margin:0}
-/* color según el tipo de ficha: franja de arriba y, en el índice, el cuadro junto al título de cada grupo */
-#cabeza{--tipo:var(--funcionalidades);color:var(--claro);background:var(--tipo);box-shadow:0 0 0 100vmax var(--tipo);clip-path:inset(0 -100vmax);padding:22px 0 2px}
+/* franja de arriba de cada ficha, en el azul oscuro de la marca */
+#cabeza{color:var(--claro);background:var(--oscuro);box-shadow:0 0 0 100vmax var(--oscuro);clip-path:inset(0 -100vmax);padding:22px 0 2px}
 #cabeza h1{margin-top:4px}
-[data-tipo=modulos] #cabeza{color:var(--sobre-marca)}
-[data-tipo=transversales] #cabeza{color:var(--oscuro)}
-[data-tipo=transversales] .indice{border-top:4px solid var(--marca)}
 #cabeza .resumen,#cabeza dt,#cabeza .nota,#cabeza a{color:inherit}
 #cabeza .estado{width:fit-content;background:var(--hoja);border-radius:8px;padding:5px 12px}
 #cabeza .duda{background:var(--hoja)}
-h2[data-tipo]::before{content:"";display:inline-block;width:.8em;height:.8em;margin-right:10px;border:1px solid var(--suave);border-radius:4px;background:var(--tipo)}
 .guia{color:var(--suave);margin-bottom:14px;max-width:75ch}
 .resumen{font-size:1.12rem;color:var(--suave);max-width:65ch}
 .estado{display:flex;align-items:center;gap:8px;font-weight:600;margin:16px 0 0}
@@ -47,14 +42,7 @@ dl{margin:0}dt{color:var(--suave);font-size:.86rem}dd{margin:0}
 .indice div{display:flex;gap:24px;overflow-x:auto;white-space:nowrap}
 a{color:var(--acento)}
 .indice a{color:var(--tinta);text-decoration:none;padding:11px 0}
-.ojo{display:inline-flex;align-items:center;gap:8px}
-dialog{width:min(560px,calc(100vw - 32px));max-height:80vh;padding:20px;border:1px solid var(--linea);border-radius:10px;background:var(--hoja);color:var(--tinta)}
-dialog::backdrop{background:rgb(0 0 0/.5)}
-dialog .cabecera{display:flex;justify-content:space-between;align-items:start;gap:16px;margin-bottom:12px}
-dialog h2{margin:0}
-dialog li{margin-bottom:10px}
 .indice #volver{color:var(--acento);font-weight:600}
-.enfocado main + nav + main > :not(.queda),.enfocado #pestanas [aria-pressed="false"],.enfocado .indice a[href^="#"]{display:none}
 .indice a:hover{color:var(--acento);text-decoration:underline;text-underline-offset:4px}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--acento);outline-offset:2px}
@@ -67,17 +55,21 @@ thead th{color:var(--suave);font-size:.86rem;font-weight:600}
 tbody th{font-weight:400}
 td ul{list-style:none;padding:0}td li+li{margin-top:5px}
 .nota{display:block;color:var(--suave);font-size:.9rem}
+/* índice: desde 6 líneas la descripción baja con su propio scroll; una palabra larguísima se parte y no ensancha la tabla */
+.descripcion{max-height:9em;overflow-y:auto;scrollbar-width:thin;min-width:240px;overflow-wrap:anywhere}
+.uso+.uso{margin-top:12px}.uso .nota{margin-bottom:3px}
 .enlace{border:0;background:none;padding:0;text-align:left;color:var(--acento);text-decoration:underline;text-underline-offset:3px}
 th .enlace{font-weight:600}
 code,pre{font-family:ui-monospace,Consolas,monospace;font-size:.86em;background:var(--codigo);border-radius:4px}
 code{padding:2px 6px;overflow-wrap:anywhere}
 table code{white-space:nowrap}
-pre{padding:12px;margin:0;overflow-x:auto}
+pre{padding:12px;margin:0;overflow:auto;max-height:calc(22.5em + 24px);scrollbar-width:thin}  /* 15 líneas; lo demás, con scroll */
 .duda{font-size:.8rem;color:var(--medio);border:1px dashed currentColor;border-radius:4px;padding:1px 6px;white-space:nowrap}
 .nada{padding:16px;color:var(--suave)}
 .flujos{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .opcion{text-align:left;border:1.5px solid var(--linea);background:var(--hoja);border-radius:8px;padding:8px 14px}
-.opcion span{display:block;color:var(--suave);font-size:.88rem}
+.opcion>span{display:block;color:var(--suave);font-size:.88rem}
+.opcion>span code{padding:0;background:none}
 .opcion[aria-pressed=true]{border-color:var(--acento);background:var(--tinte)}
 .flujos .opcion{font-weight:600}.flujos .opcion span{font-weight:400}
 .taller{display:grid;grid-template-columns:minmax(0,1fr) 350px}
@@ -90,11 +82,16 @@ pre{padding:12px;margin:0;overflow-x:auto}
 .filtros .vistas{font-size:.92rem}
 .lienzo{overflow:auto;max-height:82vh;padding:0 16px 14px;margin-top:10px}
 .cabezas{position:sticky;top:0;background:var(--hoja);padding-top:4px}
-.falta{margin-top:28px;padding:16px 20px 20px;border-color:var(--medio)}
-.falta h2{margin:0;color:var(--medio)}.falta h3{margin-top:12px}
+.falta{margin-top:28px;border-color:var(--medio)}
+.falta summary strong{color:var(--medio)}.falta summary span{margin-left:24px}
+.falta>div{padding:4px 20px 16px}
 @media print{.lienzo{max-height:none}}
-.lado{border-left:1px solid var(--linea)}
-.paso{position:sticky;top:48px;padding:16px 18px 20px}
+.lado{border-left:1px solid var(--linea);min-width:0}
+/* el texto largo se parte dentro del panel; si es muy alto, baja solo el texto y los botones siguen a la vista */
+.paso{position:sticky;top:48px;padding:16px 18px 20px;display:flex;flex-direction:column;max-height:calc(100vh - 56px);overflow-wrap:break-word}
+.paso>.nums,.paso>.nav{flex:none}.nums{max-height:30vh;overflow-y:auto}
+.texto{flex:0 1 auto;min-height:0;overflow-y:auto;margin:0 -6px;padding:0 6px}
+.texto *{min-width:0;max-width:100%}.texto .mini table{max-width:none}
 .nums{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:16px}
 .nums button{min-width:32px;height:32px;padding:0 8px;border-radius:16px;border:1px solid var(--linea);background:none;font-size:.88rem}
 .nums button[aria-current]{background:var(--marca);border-color:var(--marca);color:var(--sobre-marca);font-weight:700}
@@ -111,7 +108,8 @@ details{border-top:1px solid var(--linea)}
 summary{cursor:pointer;padding:13px 18px}
 .dentro{padding:2px 18px 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px 28px}
 .dentro>*{min-width:0}.dentro dd{margin:2px 0 10px}
-.situacion{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px 36px;padding:20px;margin-top:14px}
+.situacion{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px 36px;padding:8px 20px 20px}
+#r-hoy span{display:inline-block;margin-right:24px}
 ul{margin:0;padding-left:20px}
 .capa{font-size:1.1rem;margin:26px 0 2px}
 .mini{max-height:46vh;overflow:auto}ol.mini{margin-bottom:0;padding-left:26px}.mini li{margin-bottom:9px}
@@ -160,5 +158,5 @@ svg{display:block;margin:auto;height:auto;font:14px system-ui,"Segoe UI",sans-se
 .rotulo .fin,.rotulo.on .fin{fill:var(--mal)}.rotulo .sigue{fill:var(--suave);font-weight:400}
 @media (max-width:1000px){
   .taller{grid-template-columns:minmax(0,1fr)}
-  .lado{border-left:0;border-top:1px solid var(--linea)}.paso{position:static}
+  .lado{border-left:0;border-top:1px solid var(--linea)}.paso{position:static;max-height:none}
 }

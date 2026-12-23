@@ -1,9 +1,13 @@
 // Formato y reglas: ../../REGLAS.md
 // Ejemplo con el front completo (abrir la pantalla con ngOnInit, llenar, validar y enviar).
 // También pasa por otros módulos y servicios:
-// - pedidos: módulo, parte que usan varias funcionalidades. Va una flecha con "ver"; se explica en su ficha.
-// - calculos: módulo, parte que solo usa esta funcionalidad. Se explica aquí, paso a paso.
+// - pedidos, calendario y calculos: módulos. Se entra y se explica aquí, paso a paso, aunque otras funcionalidades
+//   también los usen. Los dos flujos consultan el pedido: los pasos se repiten en cada uno.
 // - reembolsos (REST) e inventario (cola): servicios, no módulos. No se entra en ellos.
+// Y muestra lo que actúa alrededor, siempre dentro del flujo:
+// - sesión (filtro): validación. Lectura de la petición (@Valid): validación con cada causa.
+// - auditoría (aspecto): paso que escribe en su tabla. Caché y reintentos: condiciones.
+// - manejo general de errores (@ControllerAdvice): en cada salida de error; el 500, solo en "errores".
 var FICHA = {
   nombre: "Devolver un pedido",
   resumen: "Permite que el cliente devuelva un pedido que ya recibió, le regresa el dinero y pone los productos otra vez a la venta.",
@@ -17,12 +21,12 @@ var FICHA = {
     "Última revisión": "19/12/2026"
   },
 
-  // ficha: solo en el módulo que tiene una parte compartida
   piezas: [
     { id: "usuario", nombre: "Cliente",      tipo: "persona" },
     { id: "web",     nombre: "Portal web",   tipo: "pantalla", tecnologia: "Angular", repositorio: "tienda-web" },
     { id: "dev",     nombre: "devoluciones", tipo: "back", clase: "modulo", tecnologia: "Spring Boot", repositorio: "tienda-core", para: "Recibe la devolución, la valida y coordina a los demás" },
-    { id: "pedm",    nombre: "pedidos",      tipo: "back", clase: "modulo", tecnologia: "Spring Boot", repositorio: "tienda-core", para: "Entrega los datos del pedido", ficha: "modulos/pedidos" },
+    { id: "pedm",    nombre: "pedidos",      tipo: "back", clase: "modulo", tecnologia: "Spring Boot", repositorio: "tienda-core", para: "Busca el pedido y cuenta los días desde la entrega" },
+    { id: "cal",     nombre: "calendario",   tipo: "back", clase: "modulo", tecnologia: "Spring Boot", repositorio: "tienda-core", para: "Cuenta días hábiles, sin festivos" },
     { id: "calc",    nombre: "calculos",     tipo: "back", clase: "modulo", tecnologia: "Spring Boot", repositorio: "tienda-core", para: "Calcula cuánto dinero se regresa" },
     { id: "ped",     nombre: "PEDIDOS",      tipo: "base", tecnologia: "PostgreSQL" },
     { id: "reem",    nombre: "reembolsos",   tipo: "externo", tecnologia: "REST" },
@@ -42,11 +46,10 @@ var FICHA = {
       envia: {},
       ejemplo: { pedido: "PD-5521", producto: "Audífonos", diasRestantes: 12 },
       campos: { diasRestantes: "0 = ya no se puede devolver" },
-      errores: { 404: "El pedido no existe" },
+      errores: { 401: "La sesión venció", 404: "El pedido no existe", 500: "Cualquier fallo inesperado, ApiExceptionHandler.general()" },
       pasos: [
         { de: "usuario", a: "web", corto: "Abre la pantalla",
           simple: "El cliente pulsa \"Devolver\" en su lista de pedidos.", codigo: "devolucion.component" },
-        // la sesión no va aquí: es igual en todas las pantallas, está en "transversales"
         { en: "web", corto: "Revisa la dirección", simple: "Antes de mostrar nada, se revisa que la dirección sea correcta.", codigo: "PedidoIdGuard.canActivate()",
           validaciones: [ { si: "El número del pedido no es válido", responde: "Vuelve a la lista de pedidos" } ] },
         { de: "web", a: "web", corto: "Prepara la pantalla",
@@ -54,8 +57,35 @@ var FICHA = {
         // el codigo del paso que cruza al back es el del back; el del front va en el paso siguiente
         { de: "web", a: "dev", corto: "Pide los datos", endpoint: "GET /pedidos/{id}/devolucion",
           simple: "La pantalla pide los datos del pedido sin que el cliente pulse nada.", codigo: "DevolucionController.consultar()" },
-        { de: "dev", a: "pedm", corto: "Pide el pedido", devuelve: "Pedido y días pasados", ver: "Consultar un pedido",
-          simple: "Se lo pide al módulo de pedidos.", codigo: "PedidoFacade.consultar()" },
+        // un filtro que actúa en todas las peticiones, pero aquí puede rechazar: es una validación del flujo
+        { en: "dev", corto: "Revisa la sesión", simple: "Antes de todo, el sistema revisa que el cliente haya iniciado sesión.", codigo: "SesionFilter.doFilter()",
+          validaciones: [ { si: "No hay sesión o ya venció", responde: "401, la pantalla lleva al inicio de sesión" } ] },
+        // pedidos y calendario los usan otras funcionalidades; igual se explican aquí
+        { de: "dev", a: "pedm", corto: "Pide el pedido",
+          simple: "Se lo pide al módulo de pedidos, en la misma aplicación.", codigo: "PedidoFacade.consultar()" },
+        { de: "pedm", a: "ped", corto: "Busca el pedido", devuelve: "Datos del pedido", tabla: "PEDIDO", uso: "lee",
+          simple: "Lo busca en la base.", codigo: "PedidoRepository.buscar()" },
+        { en: "pedm", decision: "¿Existe el pedido?", simple: "Sin pedido no hay nada que mostrar.", codigo: "PedidoFacade.consultar()",
+          caminos: [
+            { si: "Sí", condicion: "pedido != null", pasos: [] },
+            { si: "No", condicion: "pedido == null", fin: "La pantalla muestra el error.", pasos: [
+              { de: "pedm", a: "web", corto: "Avisa que no existe", respuesta: true,
+                simple: "Responde 404: el pedido no existe.", codigo: "ApiExceptionHandler.noEncontrado()" }
+            ] }
+          ] },
+        { de: "pedm", a: "cal", corto: "Cuenta los días",
+          simple: "Pide cuántos días hábiles pasaron desde la entrega.", codigo: "CalendarioService.contar()" },
+        // caché (@Cacheable): sin pasos si ya está en memoria
+        { en: "cal", decision: "¿Festivos en memoria?", simple: "Los festivos se guardan un día en memoria para no leerlos cada vez.", codigo: "FestivoService.delAnio()",
+          caminos: [
+            { si: "Sí", condicion: "leídos hace menos de 24 h", pasos: [] },
+            { si: "No", condicion: "sin leer o vencidos", pasos: [
+              { de: "cal", a: "ped", corto: "Lee los festivos", devuelve: "Festivos del año", tabla: "FESTIVO", uso: "lee",
+                simple: "Los festivos no cuentan como días hábiles.", codigo: "FestivoRepository.delAnio()" }
+            ] }
+          ] },
+        { de: "pedm", a: "dev", corto: "Entrega el pedido", respuesta: true,
+          simple: "Devuelve el pedido, su estado y los días hábiles que pasaron.", codigo: "PedidoFacade.consultar()" },
         { de: "dev", a: "ped", corto: "Lee el plazo", devuelve: "Días permitidos", tabla: "PARAMETRO", uso: "lee",
           simple: "Con el plazo se calcula cuántos días le quedan al cliente.", codigo: "ParametroService.obtener()", parametros: ["DIAS_DEVOLUCION"] },
         { de: "dev", a: "web", corto: "Entrega los datos", respuesta: true,
@@ -87,11 +117,12 @@ var FICHA = {
     {
       nombre: "Pedir una devolución",
       para: "Validar la devolución, pedir el reembolso y avisar a inventario",
-      inicia: "POST /pedidos/{id}/devolucion",
+      inicia: "Al pulsar \"Confirmar\"",
       envia: { motivo: "Llegó dañado" },
       ejemplo: { devolucion: "DV-310", estado: "APROBADA" },
       campos: { estado: "APROBADA = ya se pidió el reembolso, EN_TRAMITE = el servicio de reembolsos no contestó" },
-      errores: { 404: "El pedido no existe", 409: "El pedido no se ha entregado", 422: "Ya pasó el plazo para devolver" },
+      errores: { 400: "La petición está mal armada o el motivo no es válido", 401: "La sesión venció", 404: "El pedido no existe", 409: "El pedido no se ha entregado",
+        415: "La petición no es JSON", 422: "Ya pasó el plazo para devolver", 500: "Cualquier fallo inesperado, ApiExceptionHandler.general()" },
       pasos: [
         { de: "usuario", a: "web", corto: "Pide devolver",
           simple: "El cliente escribe el motivo y pulsa \"Confirmar\".", codigo: "devolucion.component.enviar()" },
@@ -103,11 +134,45 @@ var FICHA = {
           ] },
         { de: "web", a: "web", corto: "Bloquea el botón",
           simple: "Desactiva \"Confirmar\" para que no se envíe dos veces.", codigo: "devolucion.component.enviar()" },
-        { de: "web", a: "dev", corto: "Envía la solicitud",
+        { de: "web", a: "dev", corto: "Envía la solicitud", endpoint: "POST /pedidos/{id}/devolucion",
           simple: "Se envían el pedido y el motivo.", falla: "Si no hay conexión, el botón se activa otra vez y el cliente ve \"Intenta de nuevo\".", codigo: "DevolucionController.crear()" },
-        // parte compartida: ver = flujo de la ficha de ese módulo. Lo que hace por dentro no se repite aquí.
-        { de: "dev", a: "pedm", corto: "Pide el pedido", devuelve: "Pedido y días pasados", ver: "Consultar un pedido",
+        { en: "dev", corto: "Revisa la sesión", simple: "Antes de todo, el sistema revisa que el cliente haya iniciado sesión.", codigo: "SesionFilter.doFilter()",
+          validaciones: [ { si: "No hay sesión o ya venció", responde: "401, la pantalla lleva al inicio de sesión" } ] },
+        { en: "dev", corto: "Lee la petición", simple: "Revisa que lo enviado esté bien armado. Con el portal al día no debería fallar. Si falla, no queda log.", codigo: "DevolucionController.crear()",
+          validaciones: [
+            { si: "Lo enviado no es JSON", responde: "415, \"Intenta de nuevo\"", codigo: "ApiExceptionHandler.tipoNoValido()" },
+            { si: "El JSON está mal escrito o vacío", responde: "400, \"Intenta de nuevo\"", codigo: "ApiExceptionHandler.noLegible()" },
+            { si: "El motivo está vacío o pasa de 500 letras", responde: "400, \"Revisa el motivo\"", codigo: "DevolucionRequest.motivo" }
+          ] },
+        // aspecto: no se ve siguiendo las llamadas; sale de la anotación @Auditable. "Abrir la pantalla" no la tiene
+        { de: "dev", a: "ped", corto: "Guarda auditoría", tabla: "AUDITORIA", uso: "escribe",
+          simple: "Anota quién pidió la devolución y cuándo. Queda guardado aunque después se rechace.", codigo: "AuditoriaAspect.registrar()" },
+        // los mismos pasos de "Abrir la pantalla": se repiten, para que este flujo se entienda solo
+        { de: "dev", a: "pedm", corto: "Pide el pedido",
           simple: "El módulo de devoluciones no lee los pedidos directamente: se los pide al módulo de pedidos, en la misma aplicación.", codigo: "PedidoFacade.consultar()" },
+        { de: "pedm", a: "ped", corto: "Busca el pedido", devuelve: "Datos del pedido", tabla: "PEDIDO", uso: "lee",
+          simple: "Lo busca en la base.", codigo: "PedidoRepository.buscar()" },
+        { en: "pedm", decision: "¿Existe el pedido?", simple: "Sin pedido no hay nada que devolver.", codigo: "PedidoFacade.consultar()",
+          caminos: [
+            { si: "Sí", condicion: "pedido != null", pasos: [] },
+            { si: "No", condicion: "pedido == null", fin: "El cliente ve que el pedido no existe.", pasos: [
+              { de: "pedm", a: "web", corto: "Avisa que no existe", respuesta: true,
+                simple: "Responde 404: el pedido no existe.", codigo: "ApiExceptionHandler.noEncontrado()" }
+            ] }
+          ] },
+        { de: "pedm", a: "cal", corto: "Cuenta los días",
+          simple: "Pide cuántos días hábiles pasaron desde la entrega.", codigo: "CalendarioService.contar()" },
+        // caché (@Cacheable): sin pasos si ya está en memoria
+        { en: "cal", decision: "¿Festivos en memoria?", simple: "Los festivos se guardan un día en memoria para no leerlos cada vez.", codigo: "FestivoService.delAnio()",
+          caminos: [
+            { si: "Sí", condicion: "leídos hace menos de 24 h", pasos: [] },
+            { si: "No", condicion: "sin leer o vencidos", pasos: [
+              { de: "cal", a: "ped", corto: "Lee los festivos", devuelve: "Festivos del año", tabla: "FESTIVO", uso: "lee",
+                simple: "Los festivos no cuentan como días hábiles.", codigo: "FestivoRepository.delAnio()" }
+            ] }
+          ] },
+        { de: "pedm", a: "dev", corto: "Entrega el pedido", respuesta: true,
+          simple: "Devuelve el pedido, su estado y los días hábiles que pasaron.", codigo: "PedidoFacade.consultar()" },
         { de: "dev", a: "ped", corto: "Lee el plazo", devuelve: "Días permitidos", tabla: "PARAMETRO", uso: "lee",
           simple: "El sistema mira cuántos días hay para devolver.", codigo: "ParametroService.obtener()", parametros: ["DIAS_DEVOLUCION"] },
         { en: "dev", corto: "Valida la devolución", simple: "El sistema revisa que el pedido se pueda devolver.", codigo: "DevolucionService.validar()",
@@ -124,8 +189,18 @@ var FICHA = {
         // servicio: se anota qué se pide y qué contesta, sin entrar
         { de: "dev", a: "reem", corto: "Pide el reembolso", devuelve: "Reembolso aceptado", servicio: "Pedir reembolso",
           simple: "Aquí se sale de la aplicación: otro sistema se encarga de regresar el dinero.",
-          falla: "Si no contesta, no se sabe si alcanzó a recibirlo. La devolución queda en trámite.",
+          falla: "Si no contesta, no se sabe si alcanzó a recibirlo. Se intenta otra vez.",
           codigo: "ReembolsoClient.solicitar()", logs: "cuando reembolsos falla o no contesta, con el pedido" },
+        // reintento (@Retryable): cuántas veces y qué pasa si se repite lo que ya había llegado
+        { en: "dev", decision: "¿Contestó a la primera?", simple: "Si reembolsos no contesta, el sistema insiste solo antes de rendirse.", codigo: "ReembolsoClient.solicitar()",
+          caminos: [
+            { si: "Sí", condicion: "sin FeignException", pasos: [] },
+            { si: "No", condicion: "FeignException, maxAttempts = 3", pasos: [
+              { de: "dev", a: "reem", corto: "Pide otra vez", devuelve: "Aceptado o no", servicio: "Pedir reembolso",
+                simple: "Repite el mismo pedido hasta 2 veces más.",
+                falla: "Si el primero sí había llegado, el dinero se puede regresar dos veces.", codigo: "ReembolsoClient.solicitar()" }
+            ] }
+          ] },
         { en: "dev", decision: "¿Reembolsos contestó?",
           simple: "Sin esa respuesta no se puede dar por aprobada la devolución.", codigo: "DevolucionService.resolver()",
           caminos: [
@@ -152,10 +227,13 @@ var FICHA = {
     }
   ],
 
-  // Las tablas de los pasos de esta ficha. Las de las partes compartidas salen solas, de la ficha del módulo.
+  // Todas las tablas de los pasos, también las que tocan los otros módulos.
   tablas: [
+    { base: "ped", tabla: "PEDIDO",     para: "Cada pedido, su estado y cuándo se entregó" },
+    { base: "ped", tabla: "FESTIVO",    para: "Días festivos de cada año" },
     { base: "ped", tabla: "PAGO",       para: "Cuánto pagó el cliente por cada pedido" },
     { base: "ped", tabla: "DEVOLUCION", para: "Cada devolución y cómo va" },
+    { base: "ped", tabla: "AUDITORIA",  para: "Quién pidió cada devolución y cuándo" },
     { base: "ped", tabla: "PARAMETRO",  para: "Valores que cambian el comportamiento sin tocar código" }
   ],
 
@@ -170,12 +248,13 @@ var FICHA = {
       cuando: "En cada devolución: el cambio es inmediato", codigo: "ParametroService.obtener()" }
   ],
 
-  transversales: [ { nombre: "Sesión y permisos", ficha: "transversales/sesion-y-permisos" } ],
-
   situacion: {
     funciona: ["Pedir la devolución desde el portal web", "Sumar las unidades sin hacer esperar al cliente"],
     falla:    ["Si reembolsos no contesta, la devolución queda en trámite hasta que alguien la revise"],
-    falta:    ["Reintentar solo las devoluciones en trámite"],
-    cuidado:  ["Inventario depende del formato del mensaje: cambiarlo obliga a actualizar los dos sistemas"]
+    falta:    ["Retomar sin ayuda las devoluciones que quedaron en trámite"],
+    cuidado:  ["Inventario depende del formato del mensaje: cambiarlo obliga a actualizar los dos sistemas",
+               "Los reintentos pueden regresar el dinero dos veces si reembolsos recibió el primero, pero no contestó",
+               "Un festivo nuevo tarda hasta un día en contar, por la copia en memoria",
+               "Si la petición llega mal armada no queda log: la causa solo se ve en la respuesta"]
   }
 };

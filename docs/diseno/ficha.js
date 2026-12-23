@@ -1,16 +1,15 @@
 /* Dibuja una ficha a partir de FICHA (su datos.js). Para documentar no hace falta abrirlo. */
-const MIA = FICHA;            // FICHA cambia al leer las demás fichas para saber quién usa qué
-const ID = decodeURIComponent(location.pathname).split("/").slice(-3, -1).join("/"), TIPO = ID.split("/")[0];
+const MIA = FICHA;            // FICHA cambia al leer las demás fichas para saber qué pasos se repiten
+const ID = decodeURIComponent(location.pathname).split("/").slice(-3, -1).join("/");
 document.body.innerHTML = `
 <main style="padding-bottom:0"><header id="cabeza"></header></main>
 <nav class="indice" aria-label="Secciones"><div>
-  <a id="volver" hidden>← Atrás</a><button class="enlace" id="ver-todo" hidden>Ver todo el módulo</button><a href="../../indice.html">Todas las fichas</a>
+  <a id="volver" hidden>← Atrás</a><a href="../../indice.html">Todas las fichas</a>
   <a href="#vistazo">De un vistazo</a><a href="#flujos">Flujos</a><a href="#capas">Por capas</a>
   <a href="#llamadas" id="ir-llamadas">Servicios y procedimientos</a><a href="#parametros">Parámetros</a><a href="#hoy">Cómo está hoy</a>
 </div></nav>
 <main>
   <div id="completar"></div>
-  <section id="usan"></section>
   <h2 id="vistazo">De un vistazo</h2>
   <p class="guia">Todo lo que hace, cómo empieza y qué toca. El nombre lleva a su diagrama.</p>
   <div class="caja tabla" id="t-vistazo"></div>
@@ -52,7 +51,8 @@ document.body.innerHTML = `
   <div class="caja tabla" id="t-parametros"></div>
 
   <h2 id="hoy">Cómo está hoy</h2>
-  <div class="caja situacion" id="situacion"></div>
+  <p class="guia">Lo que funciona, lo que falla, lo que falta y qué cuidar antes de cambiarla.</p>
+  <details class="caja" id="d-hoy"><summary id="r-hoy"></summary><div class="situacion" id="situacion"></div></details>
   <div id="revision"></div>
 </main>`;
 
@@ -206,11 +206,10 @@ function mapa(fl, s) {
 }
 
 // marca discreta en los pasos que dejan logs; el detalle sale al pasar el mouse y en el panel
-// ↗ = el módulo llamado lo explica en su propia ficha
-const marcaLog = n => (n.logs ? '<tspan class="log" dx="6">▤</tspan>' : "") + (n.ver ? '<tspan class="log" dx="6">↗</tspan>' : "");
+const marcaLog = n => n.logs ? '<tspan class="log" dx="6">▤</tspan>' : "";
 const avisoLog = n => n.logs ? `<title>Hay logs aquí: ${esc(n.logs)}</title>` : "";
 const LARGO = 180;   // ancho de unas 20 letras: lo que puede ocupar un rótulo de flecha aunque la flecha sea corta
-const marcas = n => (n.logs ? 18 : 0) + (n.ver ? 18 : 0);   // ancho de ▤ y ↗
+const marcas = n => n.logs ? 18 : 0;   // ancho de ▤
 
 function secuencia(fl, s) {
   const sep = 168, ancho = Math.max(fl.piezas.length*sep, 520), paso = ancho/fl.piezas.length, on = activas(s);
@@ -241,7 +240,7 @@ function secuencia(fl, s) {
       <path class="flecha" d="${d}" ${n.respuesta ? 'stroke-dasharray="6 4"' : ""} marker-end="url(#${punta})"/>
       <text x="${propio ? Math.min(a + 60, ancho - 12 - medir(`${n.num} ${corto}`, 14, 700)/2) : (a+b)/2}" y="${propio ? yy-14 : yy-8}">${n.num} ${esc(corto)}${marcaLog(n)}</text></g>`;
   };
-  // paso que continúa en otro flujo u otra ficha
+  // paso que continúa en otro flujo de esta ficha
   // validaciones y enlaces ocurren en una sola pieza: van como nota sobre su línea, de unas dos columnas,
   // corrida hacia adentro si la pieza está en un borde (o en el borde de la condición que la contiene)
   const nota = (n, prof) => {
@@ -249,7 +248,7 @@ function secuencia(fl, s) {
     return {x0: Math.min(Math.max(x(n.en) - w/2, borde), ancho - borde - w), w};
   };
   const enlace = (n, prof) => {
-    const {x0, w} = nota(n, prof), y0 = y + 12, es = n.num === s.num, todo = `${n.num} ${n.corto} ▸ ${n.flujo || "otra ficha"}`, visto = cortar(todo, w - 24, 14, 700);
+    const {x0, w} = nota(n, prof), y0 = y + 12, es = n.num === s.num, todo = `${n.num} ${n.corto} ▸ ${n.flujo}`, visto = cortar(todo, w - 24, 14, 700);
     y = y0 + 38;
     return `<g class="rotulo enlazado ${es ? "on" : ""}" data-ir="${n.num}">${completo(todo, visto)}<rect x="${x0}" y="${y0}" width="${w}" height="34" rx="5"/>
       <text x="${x0+12}" y="${y0+22}">${esc(visto)}</text></g>`;
@@ -328,7 +327,7 @@ function diferencias(fl) {
 
 // lo que necesita saber quien llama al flujo: qué envía, qué recibe y qué errores puede dar
 function conexion(fl) {
-  const http = /^(GET|POST|PUT|PATCH|DELETE) /.test(fl.inicia), duda = '<p><span class="duda">sin confirmar</span></p>';
+  const http = F[f].todos.some(n => n.endpoint), duda = '<p><span class="duda">sin confirmar</span></p>';
   if (!http && !fl.ejemplo) return "";
   const json = o => `<pre>${esc(JSON.stringify(o, null, 2))}</pre>`;
   const pares = o => `<dl>${Object.entries(o).map(([k, v]) => `<dt><code>${esc(k)}</code></dt><dd>${txt(v)}</dd>`).join("")}</dl>`;
@@ -349,13 +348,18 @@ function porCompletar() {
     const piezas = MIA.piezas.filter(p => p.pendiente === k).map(p => `Definir quién es <strong>${esc(p.nombre)}</strong>`);
     return [nombre, [...piezas, ...dudas, ...pasos]];
   }).filter(([, l]) => l.length);
-  return filas.length ? `<section class="caja falta"><h2>Por completar</h2>${filas.map(([n, l]) => `<div><h3>${n}</h3>${lista(l)}</div>`).join("")}</section>` : "";
+  return filas.length ? `<details class="caja falta"><summary><strong>Por completar</strong>${filas.map(([n, l]) => `<span>${n}: ${l.length}</span>`).join("")}</summary>${
+    filas.map(([n, l]) => `<div><h3>${n}</h3>${lista(l)}</div>`).join("")}</details>` : "";
 }
 
 // enlace a otra ficha, al flujo y paso exactos si se saben
 const aFicha = (id, flujo, paso) => `../../${esc(id)}/index.html${flujo ? "#flujo=" + encodeURIComponent(flujo) + (paso ? "&paso=" + paso : "") : ""}`;
-// paso que usa una parte compartida de un módulo: se explica una sola vez, en la ficha de ese módulo
-const porDentro = s => s.ver && !s.en && pieza(s.a).ficha ? `<p><a href="${aFicha(pieza(s.a).ficha, s.ver)}">Ver cómo lo hace ${esc(pieza(s.a).nombre)}</a></p>` : "";
+// el mismo método contado también en otras fichas: si cambia, hay que cambiarlo en todas. Lo llena conexiones()
+let otras = () => [];
+const tambienEn = s => {
+  const l = s.codigo && !s.respuesta ? otras(s.codigo) : [];
+  return l.length ? `<p class="nota">También se documenta en ${l.map(x => `<a href="${aFicha(x.id, x.flujo, x.num)}">${esc(x.ficha)} (${esc(x.flujo)}, paso ${x.num})</a>`).join(", ")}. Si cambia, actualízalo allí también.</p>` : "";
+};
 
 const validacionesDe = s => s.validaciones ? `<p class="nota">Se revisan en orden y todas deben cumplirse. La primera que falla termina el flujo.</p>
   <ol class="mini">${s.validaciones.map(v => `<li><strong>${txt(v.si)}</strong><span class="nota">Responde: ${txt(v.responde)}</span>${
@@ -379,14 +383,12 @@ function pintar() {
     grupo("Tipo de diagrama", "ver", ver, [["secuencia", "Secuencia"], ["mapa", "Mapa simple"]]) +
     (ver === "secuencia" && fl.todos.some(n => n.caminos) ? grupo("Caminos", "caminos", despliegue(fl), [["todos", "Todos los caminos"], ["uno", "Solo el elegido"]]) : "");
   document.querySelectorAll("[data-flujo]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.flujo === f));
-  $("para").innerHTML = txt(fl.para) + (ver === "secuencia" && fl.todos.some(n => n.logs) ? '<span class="nota">▤ = deja logs</span>' : "") +
-    (ver === "secuencia" && fl.todos.some(n => n.ver) ? '<span class="nota">↗ = se explica en la ficha de ese módulo</span>' : "");
+  $("para").innerHTML = txt(fl.para) + (ver === "secuencia" && fl.todos.some(n => n.logs) ? '<span class="nota">▤ = deja logs</span>' : "");
   $("lienzo").innerHTML = ver === "mapa" ? mapa(fl, s) : secuencia(fl, s);
   $("nums").innerHTML = r.lista.map(n => `<button data-ir="${n.num}" aria-label="Paso ${n.num}: ${esc(n.corto || n.decision)}" ${n === s ? 'aria-current="step"' : ""}>${n.num}</button>`).join("");
   const c = s.caminos?.[camino(s)], dato = (t, d) => d ? `<div><dt>${t}</dt><dd>${d}</dd></div>` : "";
   $("texto").innerHTML = `<h3>${s.num} ${txt(s.corto || s.decision)}</h3><p>${txt(s.simple)}</p>` +
-    porDentro(s) + (s.ficha ? `<p><a href="${aFicha(s.ficha)}">Abrir la otra ficha</a></p>`
-      : s.flujo ? `<p><button class="enlace" data-flujo="${F.findIndex(x => x.nombre === s.flujo)}" data-bajar>Abrir "${esc(s.flujo)}"</button></p>` : "") +
+    (s.flujo ? `<p><button class="enlace" data-flujo="${F.findIndex(x => x.nombre === s.flujo)}" data-bajar>Abrir "${esc(s.flujo)}"</button></p>` : "") +
     (s.solo ? `<p><strong>Solo en ${esc(pieza(s.solo).nombre)}.</strong></p>` : "") +
     (s.caminos ? `<div class="opciones">${s.caminos.map((o, k) =>
       `<button class="opcion" data-camino="${k}" data-de="${s.num}" aria-pressed="${o === c}">${letra(k)}. ${txt(o.si)}<span>${esc(destino(o))}</span></button>`).join("")}</div>` : "") +
@@ -402,7 +404,8 @@ function pintar() {
       ${dato("Qué devuelve", txt(devuelve(s)))}
       ${dato("En el código", s.codigo && `<code>${esc(s.codigo)}</code>`)}
       ${dato("Depende del parámetro", s.parametros?.map(botonParam).join(", "))}</dl>` +
-    (s.logs ? `<p class="nota">Hay logs aquí: ${txt(s.logs)}</p>` : "");
+    (s.logs ? `<p class="nota">Hay logs aquí: ${txt(s.logs)}</p>` : "") + tambienEn(s);
+  $("texto").scrollTop = 0;
   $("antes").disabled = i === 0;
   $("sigue").disabled = ultimo;
   $("antes").dataset.ir = r.lista[i-1]?.num ?? "";
@@ -417,7 +420,7 @@ function pintar() {
     const a = m.getBoundingClientRect(), b = L.getBoundingClientRect();
     if (a.top < b.top + 100 || a.bottom > b.bottom - 10) L.scrollTop += a.top - b.top - b.height/2;
   }
-  history.replaceState(null, "", `#flujo=${f+1}&paso=${nodo}&ver=${ver}&capa=${capa}${fl.canales ? "&canal=" + canalDe(fl) : ""}${origenes.length && !enfocado() ? "&todo=1" : ""}${conOrigen(origenes)}`);
+  history.replaceState(null, "", `#flujo=${f+1}&paso=${nodo}&ver=${ver}&capa=${capa}${fl.canales ? "&canal=" + canalDe(fl) : ""}${conOrigen(origenes)}`);
 }
 
 // "POST /v1/x" + "www.servicio.com" = "POST www.servicio.com/v1/x"; sin url se muestra la propiedad
@@ -433,25 +436,27 @@ const botonParam = p => `<button class="enlace" data-param="${esc(p)}">${esc(p)}
 const tabla = (cab, filas) => filas.length ? `<table><thead><tr>${cab.map(c => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${
   filas.map(([a, ...r]) => `<tr><th scope="row">${a}</th>${r.map(c => `<td>${c || GUION}</td>`).join("")}</tr>`).join("")}</tbody></table>` : NADA;
 const lista = a => a.length ? `<ul>${a.map(i => `<li>${i}</li>`).join("")}</ul>` : "";
+// [uso, html] agrupados: el rótulo va encima y no se repite en cada línea
+const porUso = pares => ["lee", "lee y escribe", "escribe", "ejecuta"].map(uso => [uso, pares.filter(p => p[0] === uso).map(p => p[1])])
+  .filter(([, a]) => a.length).map(([uso, a]) => `<div class="uso"><span class="nota">${uso[0].toUpperCase() + uso.slice(1)}</span>${lista(a)}</div>`).join("");
+
+const inicio = fl => inicioDe(MIA, fl);   // [qué lo dispara, ...endpoints], de revisar.js
 
 function fijo() {
   const esFront = p => ["pantalla", "app"].includes(p.tipo);
   document.title = MIA.nombre;
-  document.body.dataset.tipo = TIPO;
-  $("cabeza").style.setProperty("--tipo", `var(--${TIPO})`);
-  $("cabeza").innerHTML = `<p class="nota" id="clase">${{modulos: "Módulo", transversales: "Transversal"}[TIPO] || "Funcionalidad"}</p><h1>${esc(MIA.nombre)}</h1><p class="resumen">${txt(MIA.resumen)}</p>
+  $("cabeza").innerHTML = `<p class="nota">Funcionalidad</p><h1>${esc(MIA.nombre)}</h1><p class="resumen">${txt(MIA.resumen)}</p>
     <p class="estado ${esc(MIA.estado)}">${esc(MIA.estadoTexto)}</p>
-    <dl class="ficha">${Object.entries(MIA.ficha).map(([k,v]) => `<div><dt>${esc(k)}</dt><dd>${txt(v)}</dd></div>`).join("")}${
-      MIA.transversales?.length ? `<div><dt>Transversales utilizados</dt><dd>${MIA.transversales.map(t => t.ficha ? `<a href="${aFicha(t.ficha)}">${esc(t.nombre)}</a>` : txt(t.nombre)).join(", ")}</dd></div>` : ""}</dl>`;
-  $("pestanas").innerHTML = F.map((fl, i) => `<button class="opcion" data-flujo="${i}">${esc(fl.nombre)}<span>${esc(fl.inicia)}</span></button>`).join("");
+    <dl class="ficha">${Object.entries(MIA.ficha).map(([k,v]) => `<div><dt>${esc(k)}</dt><dd>${txt(v)}</dd></div>`).join("")}</dl>`;
+  $("pestanas").innerHTML = F.map((fl, i) => `<button class="opcion" data-flujo="${i}">${esc(fl.nombre)}<span>${txt(inicio(fl)[0])}</span><span>${pintarEndpoints(inicio(fl))}</span></button>`).join("");
 
   $("t-vistazo").innerHTML = tabla(["Qué hace", "Cómo empieza", "Tablas y procedimientos", "Servicios", "Parámetros"], F.map((fl, i) => {
     const usos = unicos(fl.todos.filter(n => n.tabla).map(n => n.a + "|" + n.tabla)).map(k => k.split("|"));
     return [`<button class="enlace" data-flujo="${i}" data-bajar>${esc(fl.nombre)}</button><span class="nota">${txt(fl.para)}</span>` +
         (fl.piezas.some(esFront) ? `<span class="nota">Desde: ${esc(fl.piezas.filter(esFront).map(p => p.nombre).join(" y "))}</span>` : ""),
-      /^(GET|POST|PUT|PATCH|DELETE) /.test(fl.inicia) ? `<code>${esc(fl.inicia)}</code>` : txt(fl.inicia),
-      lista([...usos.map(([b, t]) => `<code>${esc(pieza(b).nombre)}.${esc(t)}</code> ${usoDe(fl, b, t)}`),
-        ...unicos(fl.todos.filter(n => n.procedimiento).map(n => `<code>${esc(pieza(n.a).nombre)}.${esc(n.procedimiento)}</code> ejecuta`))]),
+      `${txt(inicio(fl)[0])}<span class="nota">${pintarEndpoints(inicio(fl))}</span>`,
+      porUso([...usos.map(([b, t]) => [usoDe(fl, b, t), `<code>${esc(pieza(b).nombre)}.${esc(t)}</code>`]),
+        ...unicos(fl.todos.filter(n => n.procedimiento).map(n => `<code>${esc(pieza(n.a).nombre)}.${esc(n.procedimiento)}</code>`)).map(c => ["ejecuta", c])]),
       lista(fl.piezas.filter(p => p.tipo === "externo").map(p => esc(p.nombre))),
       lista(unicos(fl.todos.flatMap(n => n.parametros || [])).map(botonParam))];
   }));
@@ -471,14 +476,14 @@ function fijo() {
   const backs = MIA.piezas.filter(esBack);
   $("t-modulos").hidden = !backs.some(p => p.clase);
   $("t-modulos").innerHTML = tabla(["Módulo", "Repositorio", "Qué hace aquí", "Flujos que pasan por él"], backs.map(p =>
-    [`<strong id="modulo-${esc(p.id)}" tabindex="-1">${p.ficha ? `<a href="${aFicha(p.ficha)}">${esc(p.nombre)}</a>` : esc(p.nombre)}</strong>`, p.repositorio && `<code>${esc(p.repositorio)}</code>`, txt(p.para),
+    [`<strong id="modulo-${esc(p.id)}" tabindex="-1">${esc(p.nombre)}</strong>`, p.repositorio && `<code>${esc(p.repositorio)}</code>`, txt(p.para),
      lista(F.map((fl, i) => fl.piezas.includes(p) && bajar(fl, i)).filter(Boolean))]));
   $("t-front").innerHTML = tabla(["Pantalla", "Dónde está", "Ruta", "En el código", "Flujos que la usan"], (MIA.pantallas || []).map(p =>
     [`<strong>${esc(p.nombre)}</strong><span class="nota">${txt(p.para)}</span>`, esc(pieza(p.en).nombre), p.ruta && `<code>${esc(p.ruta)}</code>`, p.codigo && `<code>${esc(p.codigo)}</code>`,
      lista(F.map((fl, i) => fl.todos.some(n => `${n.codigo}.`.startsWith(`${p.codigo}.`) && toca(n, q => q.id === p.en)) && bajar(fl, i)).filter(Boolean))]));
   $("t-back").innerHTML = tabla(["Endpoint o proceso", "Flujo", "Empieza en", "Clases que participan"], F.map((fl, i) => [fl, i, fl.todos.filter(n => n.codigo && toca(n, esBack)).map(n => n.codigo)])
     .filter(([, , c]) => c.length).map(([fl, i, c]) =>
-      [(/^[A-Z]+ \//.test(fl.inicia) ? `<code>${esc(fl.inicia)}</code>` : txt(fl.inicia)) + unicos(fl.todos.map(n => n.endpoint).filter(Boolean)).map(t => `<br><code>${esc(t)}</code>`).join(""), bajar(fl, i), `<code>${esc(c[0])}</code>`,
+      [lista(inicio(fl).slice(1).map(t => `<code>${esc(t)}</code>`)) || txt(fl.inicia), bajar(fl, i), `<code>${esc(c[0])}</code>`,
        unicos(c.map(t => t.split(".")[0])).map(t => `<code>${esc(t)}</code>`).join(" ")]));
 
   const declaradas = [...MIA.tablas];
@@ -492,8 +497,7 @@ function fijo() {
   $("t-tablas").innerHTML = tabla(["Base", "Tabla", "Para qué sirve", "Quién la usa"], declaradas.map(t =>
     [esc(pieza(t.base).nombre), `<code id="tabla-${esc(completo(t))}" tabindex="-1">${esc(t.tabla)}</code>${esParam(completo(t)) ? '<br><span class="sello">Paramétrica</span>' : ""}`, txt(t.para) +
        (MIA.parametros.some(p => p.base === t.base && p.tabla === t.tabla) ? `<span class="nota">Parámetros: ${MIA.parametros.filter(p => p.base === t.base && p.tabla === t.tabla).map(p => botonParam(p.nombre)).join(", ")}</span>` : ""),
-     lista(F.map((fl, i) => [usoDe(fl, t.base, t.tabla), fl, i]).filter(u => u[0]).map(([u, fl, i]) =>
-       `<button class="enlace" data-flujo="${i}" data-bajar>${esc(fl.nombre)}</button> ${u}`))]));
+     porUso(F.map((fl, i) => [usoDe(fl, t.base, t.tabla), bajar(fl, i)]))]));
 
   // servicios web y procedimientos: la sección solo sale si hay alguno
   const todos = F.flatMap((fl, i) => fl.todos.map(n => ({n, fl, i})));
@@ -543,46 +547,26 @@ function fijo() {
      lista(F.flatMap((fl, i) => unicos(fl.todos.filter(n => n.parametros?.includes(p.nombre)).map(n => n.num)).map(num =>
        `<button class="enlace" data-flujo="${i}" data-ir="${num}" data-bajar>${esc(fl.nombre)}, paso ${num}</button>`)))]));
 
-  $("situacion").innerHTML = [["funciona","Funciona","verde"],["falla","Falla","rojo"],["falta","Falta","amarillo"],["cuidado","Cuidado al tocarla",""]]
-    .map(([k,t,c]) => `<div><h3 class="${c}">${t}</h3>${lista((MIA.situacion[k] || []).map(txt)) || "<p>Nada por ahora</p>"}</div>`).join("");
+  const hoy = [["funciona","Funciona","verde"],["falla","Falla","rojo"],["falta","Falta","amarillo"],["cuidado","Cuidado al tocarla",""]];
+  // plegado: el resumen dice cuánto hay de cada cosa; el enlace del menú lo abre
+  $("r-hoy").innerHTML = hoy.map(([k,t,c]) => `<span class="${c}"><strong>${t}:</strong> ${(MIA.situacion[k] || []).length}</span>`).join("");
+  document.querySelector('.indice a[href="#hoy"]').addEventListener("click", () => $("d-hoy").open = true);
+  $("situacion").innerHTML = hoy.map(([k,t,c]) => `<div><h3 class="${c}">${t}</h3>${lista((MIA.situacion[k] || []).map(txt)) || "<p>Nada por ahora</p>"}</div>`).join("");
 }
 
-/* Lo que depende de otras fichas. Una funcionalidad lee solo los módulos que alcanza;
-   un módulo o un transversal las lee todas, para saber quién lo usa. */
+/* Lee las demás fichas para saber qué pasos están también en ellas. No hay enlaces escritos entre fichas:
+   cada una cuenta todo, y esto solo ayuda a mantener iguales las partes repetidas. */
 async function conexiones() {
-  const fichas = {[ID]: MIA}, faltan = TIPO === "funcionalidades" ? enlazadas(MIA) : [...FICHAS || []];
-  for (const id of faltan) {
-    if (id in fichas) continue;
-    fichas[id] = await leerFicha(id, "../../");
-    if (TIPO === "funcionalidades") faltan.push(...enlazadas(fichas[id]));
-  }
-  const red = conectarFichas(fichas);
-  const lejos = red.alcanza(ID);
-  $("toca").firstElementChild.insertAdjacentHTML("beforeend", unicos(lejos.map(n => n.id)).map(id => {
-    const ns = lejos.filter(n => n.id === id), cosas = unicos(ns.flatMap(n => n.cosas));
-    return `<div><strong>A través de <a href="${aFicha(id, ns[0].flujo)}">${esc(ns[0].ficha)}</a>:</strong>${cosas.map(c =>
-      `<span class="ficha-tabla ${TABLAS?.parametricas?.includes(c) ? "param" : ""}">${esc(c)}</span>`).join("") || '<span class="nota">no toca tablas</span>'}</div>`;
-  }).join(""));
-  if (TIPO === "modulos") {
-    if (red.interno(ID)) $("clase").textContent = "Módulo interno: solo lo llaman otros módulos";
-    const inicio = n => (/^[A-Z]+ \//.test(n.inicia) ? `<code>${esc(n.inicia)}</code>` : txt(n.inicia)) + n.endpoints.map(t => `<br><code>${esc(t)}</code>`).join("");
-    const lugar = n => n.nums.map(num => `<a href="${aFicha(n.id, n.flujo, num)}">${esc(n.ficha)}, paso ${num}</a>`).join("<br>") +
-      `<span class="nota">${esc(n.flujo)}</span>${n.por?.length ? `<span class="nota">A través de: ${esc(n.por.join(", "))}</span>` : ""}`;
-    const compartidas = MIA.flujos.flatMap((fl, i) => {
-      const parte = `<button class="enlace" data-flujo="${i}" data-bajar>${esc(fl.nombre)}</button>`, donde = red.sitios(ID, fl.nombre);
-      return donde.length ? donde.map(n => [parte, inicio(n), lugar(n), "Aquí"]) : [[parte, "", "Ninguna ficha la usa todavía", "Aquí"]];
-    });
-    const propias = red.propias(ID).map(n => [`<code>${esc(n.que)}</code>`, inicio(n), lugar(n), n.id.startsWith("modulos/") ? "En ese módulo" : "En esa funcionalidad"]);
-    $("usan").innerHTML = `<h2>Dónde se aplica este módulo</h2><p class="guia">Lo que puede verse afectado si lo cambias. Solo aparece lo documentado hasta ahora. Lo que usan varias funcionalidades se explica aquí; lo que usa una sola, en ella.</p><div class="caja tabla">${
-      tabla(["Parte que se usa", "Endpoint o inicio", "Dónde se aplica", "Dónde se explica"], [...compartidas, ...propias])}</div>`;
-  }
-  if (TIPO === "transversales") $("usan").innerHTML = `<h2>Dónde actúa</h2><div class="caja resumen-tablas"><div>${
-    Object.entries(fichas).filter(([, x]) => x?.transversales?.some(t => t.ficha === ID)).map(([id, x]) => `<a class="ficha-tabla" href="${aFicha(id)}">${esc(x.nombre)}</a>`).join("") || "Ninguna ficha lo nombra todavía"}</div></div>`;
-  red.rotos.filter(r => r.id === ID).forEach(r => revision.errores.push(r.mensaje));
+  const fichas = {[ID]: MIA};
+  for (const id of FICHAS || []) if (!(id in fichas)) fichas[id] = await leerFicha(id, "../../");
+  const red = compararFichas(fichas);
+  otras = codigo => red.tambien(ID, codigo);
+  red.repetidos.filter(r => r.id === ID).forEach(r => revision.avisos.push(r.mensaje));
+  pintar();
 }
 
 /* Volver: al abrir otra ficha, la dirección lleva de dónde se viene (ficha, paso y altura de la página).
-   Es una lista, para poder volver varias veces: calendario → pedidos → devolver un pedido. */
+   Es una lista, para poder volver varias veces: cancelar → devolver → ver mis pedidos. */
 let origenes = [];
 const conOrigen = lista => lista.length ? "&desde=" + encodeURIComponent(JSON.stringify(lista)) : "";
 function leerOrigen(texto) {
@@ -594,14 +578,10 @@ function leerOrigen(texto) {
   $("volver").title = `Volver a ${o.nombre}`;
   $("volver").setAttribute("href", `../../${o.id}/index.html#${o.donde}${conOrigen(origenes.slice(0, -1))}`);
 }
-// Enfocado: quien llega a un módulo desde un paso ve solo el flujo que venía siguiendo
-const enfocado = () => document.body.classList.contains("enfocado");
-const enfocar = si => { document.body.classList.toggle("enfocado", si); $("ver-todo").hidden = !si; };
-$("ver-todo").addEventListener("click", () => { enfocar(false); pintar(); scrollTo(0, 0); });
 document.addEventListener("click", e => {
   const a = e.target.closest('a[href^="../../"]'), [ruta, resto] = a?.getAttribute("href").split("#") || [];
   if (!a || a.id === "volver" || !ruta.endsWith("/index.html")) return;
-  const canalAhora = canalDe(F[f]), donde = `flujo=${encodeURIComponent(F[f].nombre)}&paso=${nodo}&ver=${ver}&capa=${capa}${canalAhora ? "&canal=" + canalAhora : ""}${enfocado() ? "" : "&todo=1"}&y=${Math.round(scrollY)}`;
+  const canalAhora = canalDe(F[f]), donde = `flujo=${encodeURIComponent(F[f].nombre)}&paso=${nodo}&ver=${ver}&capa=${capa}${canalAhora ? "&canal=" + canalAhora : ""}&y=${Math.round(scrollY)}`;
   const limpio = (resto || "").replace(/&?desde=.*/, "");
   a.setAttribute("href", `${ruta}#${limpio}${conOrigen([...origenes, {id: ID, nombre: MIA.nombre, donde}].slice(-5))}`);
 });
@@ -625,7 +605,6 @@ document.addEventListener("click", e => {
   const d = b.dataset;
   const destinoDe = ["param", "tabla", "modulo"].find(k => d[k]);
   if (destinoDe) {
-    if (enfocado()) { enfocar(false); pintar(); }      // el detalle está en una sección oculta
     const p = $(`${destinoDe}-${d[destinoDe]}`);
     if (p) { p.scrollIntoView({block: "center"}); p.focus({preventScroll: true}); }
     return;
@@ -661,7 +640,6 @@ try {
   if (TIPOS_CAPA[h.get("capa")]) capa = h.get("capa");
   canal = h.get("canal") || "";
   leerOrigen(h.get("desde"));
-  enfocar(TIPO === "modulos" && origenes.length > 0 && h.has("flujo") && !h.has("todo"));
   if (h.get("paso")) ir(h.get("paso"));
   const ancla = /^#\w+$/.test(location.hash) && $(location.hash.slice(1));
   fijo();
