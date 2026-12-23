@@ -1,4 +1,4 @@
-<!-- Versión de las reglas: 4 -->
+<!-- Versión de las reglas: 5 -->
 # Reglas para documentar el estado actual
 
 Cada ficha es una página interactiva. La lee gente externa al proyecto: debe entenderse sin conocer el código.
@@ -130,7 +130,7 @@ Sigue el front igual que el back, desde que se abre la pantalla. Si al abrirse h
 **Solo los de esta funcionalidad.** El proyecto puede tener más datasource: no los documentes ni los menciones.
 
 1. **Parte del recorrido:** anota cada clase del flujo que lee o guarda datos, también en los otros módulos.
-2. **Busca el datasource de cada una,** antes de escribir las piezas. Si hay varios, no supongas el principal: lo dicen `basePackages` y `entityManagerFactoryRef` de `@EnableJpaRepositories`, `@MapperScan`, `@Qualifier` o el `JdbcTemplate` que recibe la clase. Si no aparece ahí, busca `datasource`, `jdbc`, `jndi`, `DataSource`, `persistence.xml`, `AbstractRoutingDataSource` y `MongoTemplate`, también en la configuración del servidor. De los archivos de propiedades mira solo los nombres, nunca los valores: `grep -rhoE "^[^#=:]*(datasource|jdbc|jndi)[^=:]*"`.
+2. **Busca el datasource de cada una,** antes de escribir las piezas. Si hay varios, no supongas el principal: lo dicen `basePackages` y `entityManagerFactoryRef` de `@EnableJpaRepositories`, `@MapperScan`, `@Qualifier` o el `JdbcTemplate` que recibe la clase. Si no aparece ahí, busca `datasource`, `jdbc`, `jndi`, `DataSource`, `persistence.xml`, `AbstractRoutingDataSource` y `MongoTemplate`, también en la configuración del servidor. De los archivos de propiedades mira solo los nombres, nunca los valores, con una tarea de VS Code: `git --no-pager grep -hoiE --untracked "^[^#=:]*(datasource|jdbc|jndi)[^=:]*" -- "*.properties" "*.yml" "*.yaml"`.
 3. **Una pieza `base` por cada base del recorrido.** `nombre`: el de la base o esquema (`@Table(schema = …)`, el `DataSource`, el JNDI). `tecnologia`: la del driver o dialecto. Si el nombre no queda claro, o no sabes si dos datasource son la misma base, pregunta.
 
 - Llegan por datasource: `JdbcTemplate`, `EntityManager`, `JpaRepository`, `@Mapper` de MyBatis, `SimpleJdbcCall`, `@Procedure`. El paso lleva `tabla` y `uso`, o `procedimiento`; nunca `servicio`.
