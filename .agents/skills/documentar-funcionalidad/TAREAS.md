@@ -52,16 +52,23 @@ Un `.pptx` es un zip con textos adentro. Son tres tareas:
    ```
 
    Los `<p:sldId>` están en orden; su `r:id` dice qué `slideN.xml` es. Los `.rels` de cada diapositiva dicen cuáles son sus notas y su SmartArt.
-3. **El texto:**
+3. **El texto y su color:**
 
    ```json
    "command": "git",
    "args": ["--no-pager", "-C", "${env:TEMP}", "grep", "--no-index", "--heading", "-oE",
-     "<a:t( [^>]*)?>[^<]*|</a:p>|</a:tr>|<p:pic|show=\"0\"",
+     "<a:t( [^>]*)?>[^<]*|</a:p>|</a:tc>|</a:tr>|<p:pic|show=\"0\"|(<a:(rPr|tcPr|highlight)( [^>]*)?>|</a:ln[A-Za-z]*>|<a:ln[^>]*/>)(<a:solidFill>)?<a:(srgbClr|schemeClr|prstClr) val=\"[^\"]*\"",
      "--", "ppt/slides", "ppt/notesSlides", "ppt/diagrams"]
    ```
 
-   Une los `<a:t>` seguidos hasta cada `</a:p>`: es una línea, y un RQ puede venir partido. `</a:tr>` cierra una fila de tabla. `<p:pic` es una imagen, que no se puede leer. `show="0"` es una diapositiva oculta.
+   Une los `<a:t>` seguidos hasta cada `</a:p>`: es una línea, y un RQ puede venir partido. `</a:tc>` cierra una celda y `</a:tr>`, una fila: cuenta las celdas para saber la columna. `<p:pic` es una imagen, que no se puede leer. `show="0"` es una diapositiva oculta.
+
+**Qué está en rojo:** los colores salen como `val="FF0000"`.
+
+- **De la letra** (`<a:rPr`) o del resaltado (`<a:highlight>`): sale justo antes de su `<a:t>` y vale solo para ese. Un `<a:t>` sin color justo antes no está en rojo, aunque el anterior sí.
+- **Del fondo de una celda** (`<a:tcPr`, o un color después de `</a:lnB>` o parecido): sale después del texto de la celda, antes de su `</a:tc>`, y vale para toda la celda.
+- Es rojo si el primer par es alto y los otros dos, bajos: `FF0000`, `C00000`, `EE1C25`. Naranja, rosado y vino no cuentan; si dudas, pregunta.
+- Si sale `accent1` a `accent6`, el color está en el tema. Búscalo con otra tarea de `git grep` igual, con `"<a:accent[1-6]><a:srgbClr val=\"[^\"]*\""` en `ppt/theme`.
 
 **Ignora los archivos que no salgan en el orden:** pueden ser de otra presentación leída antes. Si git avisa que falta `notesSlides` o `diagrams`, es que no hay. Al terminar, pide a la persona que borre la carpeta `ppt` de su carpeta temporal (`%TEMP%`): Windows no la borra al reiniciar.
 

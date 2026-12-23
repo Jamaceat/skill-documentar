@@ -39,7 +39,7 @@ Si no lo dicen, busca el nombre en `docs/indice.js`: si la ficha existe, es actu
 
 **No supongas nada.** Si algo no está en el código, pregunta antes de escribir, con todas las preguntas juntas. Usa la herramienta de preguntas del chat (`askQuestions`), con opciones para elegir; si no la tienes, escribe las opciones numeradas y espera la respuesta. Si la persona no lo sabe, déjalo como `pendiente` o en `preguntas`.
 
-**Último RQ o GP:** hace falta siempre, al crear y en cada actualización, por pequeña que sea. Si ya lo dijo al pedirlo, úsalo. Si dio un PowerPoint, sácalo de ahí, como dice "Semilla" de [CREAR.md](./CREAR.md). Si no aparece, pregúntalo una sola vez por conversación. Vale también para las otras fichas que cambies porque cuentan la misma parte.
+**Último RQ o GP:** hace falta siempre, al crear y en cada actualización, por pequeña que sea. Si ya lo dijo al pedirlo, úsalo. Si dio un PowerPoint, sácalo de ahí, sin contar lo que está en rojo, y confírmalo en el chat, como dice "Semilla" de [CREAR.md](./CREAR.md). Si no aparece, pregúntalo una sola vez por conversación. Vale también para las otras fichas que cambies porque cuentan la misma parte.
 
 - Pregunta de **texto libre, sin opciones**: "¿Cuál es el último RQ o GP que modifica esta funcionalidad? Escribe su nombre". Si la ficha ya tiene uno, muéstralo en la pregunta.
 - Guárdalo tal como lo escriba en `"Último RQ o GP"`, dentro de `ficha`, en lugar del anterior. Si el campo no existe, agrégalo en la primera línea de `ficha`, con el comentario `// se cambia a mano: escribe el nombre entre las comillas`.

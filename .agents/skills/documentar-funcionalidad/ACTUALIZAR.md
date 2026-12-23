@@ -6,7 +6,7 @@ Lee antes `SKILL.md`. Elige un caso:
 |---|---|
 | Actualizar "con los cambios de esta rama", de un commit o de un RQ | A, y luego B |
 | Actualizar y dicen qué cambió | B |
-| Actualizar y dan el PowerPoint de los RQ | Léelo como dice "Semilla" de [CREAR.md](./CREAR.md), pasos 1 a 4. Mira solo los RQ posteriores al que tiene la ficha, búscalos en el código y sigue con B |
+| Actualizar y dan el PowerPoint de los RQ | Léelo como dice "Semilla" de [CREAR.md](./CREAR.md), pasos 1 a 5. Mira solo los RQ posteriores al que tiene la ficha y que no estén en rojo, búscalos en el código y sigue con B |
 | Actualizar, sin decir qué cambió | A, si hay Git; si no hay cambios que mirar, C |
 | Comprobar una ficha contra el código | C |
 
